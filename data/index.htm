@@ -107,8 +107,9 @@ footer a{color:var(--mut);font-size:13px}
   <input type="file" id="file" accept=".gcode,.gco,.g,.GCODE,.GCO,.G" hidden>
   <div id="up" hidden>
     <div class="row"><span id="fname" class="n"></span></div>
-    <div class="bar"><i id="pb"></i></div>
-    <div class="mut" id="pinfo"></div>
+    <div class="row" id="uask" hidden><button class="pri" id="bup">上傳</button><button class="pri" id="bupp">上傳後列印</button><button id="bucan">取消</button></div>
+    <div id="uprog"><div class="bar"><i id="pb"></i></div>
+    <div class="mut" id="pinfo"></div></div>
   </div>
   <div class="msg" id="umsg"></div>
 </section>
@@ -225,7 +226,8 @@ async function status() {
       + ('t' in st ? (st.t ? '　已對時 ' + new Date(st.t * 1000).toISOString().slice(11, 16) : '　還沒對時') : '');
     if (!uploading) {
       $('drop').style.opacity = st.printing ? .4 : 1;
-      if (st.printing) msg($('umsg'), '列印中不能上傳', 'bad');
+      $('bup').disabled = $('bupp').disabled = !!st.printing;               // QQS1.9
+      if (st.printing && !$('umsg').classList.contains('ok')) msg($('umsg'), '列印中不能上傳', 'bad');   // keep "已存到…並開始列印"
       else if ($('umsg').textContent === '列印中不能上傳') msg($('umsg'), '');
     }
   } catch (e) { stFail++; $('st').textContent = '連不到模組'; }
@@ -265,8 +267,8 @@ $('bstop').onclick = () => {
 $('drop').onclick = () => { if (!uploading) $('file').click(); };
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('on'); };
 $('drop').ondragleave = () => $('drop').classList.remove('on');
-$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('on'); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
-$('file').onchange = () => { if ($('file').files[0]) upload($('file').files[0]); $('file').value = ''; };
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('on'); if (e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]); };
+$('file').onchange = () => { if ($('file').files[0]) pick($('file').files[0]); $('file').value = ''; };
 
 // ---- SD card list / start a print (Marlin QQS v3.2.14+ answers M2013 / M2014 through the module) ----
 let crumbs = [], flist = null, fbusy = false, jobOn = false;
@@ -359,7 +361,7 @@ async function startPrint(cs, name) {
     r = await jget('/print?go=1&f=' + pathHex(cs));
     const t0 = Date.now();
     while (r.r < 0 && Date.now() - t0 < 6000) { await sleep(300); r = await jget('/print'); }
-  } catch (e) { msg($('fmsg'), '連不到模組', 'bad'); return; }
+  } catch (e) { msg($('fmsg'), '連不到模組', 'bad'); return -2; }
   if (r.r === 0) {
     msg($('fmsg'), '已開始列印：' + name, 'ok');
     $('files').querySelectorAll('.cf').forEach(x => x.remove());
@@ -367,15 +369,28 @@ async function startPrint(cs, name) {
   }
   else msg($('fmsg'), r.r < 0 ? '印表機沒有回應：主板韌體要 v3.2.14 以上' : (PRINT_ERR[r.r] || '印表機拒絕（' + r.r + '）'), 'bad');
   $('files').querySelectorAll('.cf button.pri').forEach(b => b.disabled = jobOn);
+  return r.r;
 }
 $('fref').onclick = () => listDir(crumbs);
 
 // After an upload: find the new file in the root list and offer to print it
+// QQS1.9: waits for a list read already running (the refresh right after an upload) instead of failing on it,
+// and tells "no list" apart from "not in the list". true = the print started.
 async function printUploaded(name) {
-  const l = await listDir([], true);
-  const e = l && l.find(x => !x.dir && x.name === name) || l && l.find(x => !x.dir && x.name.toLowerCase() === name.toLowerCase());
-  if (!e) { msg($('umsg'), '在 SD 卡根目錄找不到「' + name + '」', 'bad'); return; }
-  startPrint([{name: e.name, hex: e.hex}], e.name);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    for (let t0 = Date.now(); fbusy && Date.now() - t0 < 30000; ) await sleep(300);
+    const l = await listDir([], true);
+    if (!l) { msg($('umsg'), '讀不到 SD 卡清單，請稍後從下方 SD 卡區開印', 'bad'); return false; }
+    const e = l.find(x => !x.dir && x.name === name) || l.find(x => !x.dir && x.name.toLowerCase() === name.toLowerCase());
+    if (e) {
+      const r = await startPrint([{name: e.name, hex: e.hex}], e.name);
+      if (r !== 0) msg($('umsg'), '沒有開始列印，原因見下方 SD 卡區', 'bad');
+      return r === 0;
+    }
+    if (!attempt) await sleep(2000);          // the board may still be closing the file
+  }
+  msg($('umsg'), '在 SD 卡根目錄找不到「' + name + '」：檔案可能沒有存成功', 'bad');
+  return false;
 }
 
 // QQS1.8: a file without a G-code extension (lamp.gcode.txt, lamp.txt …) whose start reads like G-code
@@ -399,17 +414,33 @@ function gName(n) {
   return m ? m[1] : n.replace(/(.)\.[^.]*$/, '$1') + '.gcode';
 }
 
-async function upload(f) {
+// QQS1.9: choosing a file only shows it with 上傳 / 上傳後列印 / 取消; nothing is sent yet
+let pending = null;
+async function pick(f) {
   if (uploading) return;
-  if (st && st.printing) { msg($('umsg'), '列印中不能上傳', 'bad'); return; }
   let name = f.name;
   if (!GEXT.test(name) && await looksGcode(f)) {
     const n2 = gName(name);
-    if (confirm('「' + name + '」的內容看起來是 G-code，但副檔名不是 .gcode，印表機不能列印它。\n\n要改成「' + n2 + '」再上傳嗎？')) name = n2;
+    if (confirm('「' + name + '」的內容看起來是 G-code，但副檔名不是 .gcode，印表機不能列印它。\n\n要改成「' + n2 + '」嗎？')) name = n2;
   }
-  if (uploading || (st && st.printing)) return;   // something changed while the file was read
-  uploading = true;
-  $('up').hidden = false; $('fname').textContent = name; $('pb').style.width = '0';
+  if (uploading) return;
+  pending = {f, name};
+  $('up').hidden = false; $('uask').hidden = false; $('uprog').hidden = true;
+  $('fname').textContent = name + '（' + (f.size / 1048576).toFixed(1) + ' MB）';
+  $('bupp').hidden = !GEXT.test(name);          // only a G-code file can be printed
+  $('bup').disabled = $('bupp').disabled = !!(st && st.printing);
+  msg($('umsg'), st && st.printing ? '列印中不能上傳' : (GEXT.test(name) ? '' : '這不是 G-code 檔名，上傳後不能列印'), st && st.printing ? 'bad' : '');
+}
+$('bup').onclick = () => { if (pending) upload(pending.f, pending.name, false); };
+$('bupp').onclick = () => { if (pending) upload(pending.f, pending.name, true); };
+$('bucan').onclick = () => { pending = null; $('up').hidden = true; msg($('umsg'), ''); };
+
+function upload(f, name, thenPrint) {
+  if (uploading) return;
+  if (st && st.printing) { msg($('umsg'), '列印中不能上傳', 'bad'); return; }
+  uploading = true; pending = null;
+  $('uask').hidden = true; $('uprog').hidden = false;
+  $('fname').textContent = name + (thenPrint ? '　→ 傳完自動開始列印' : ''); $('pb').style.width = '0';
   msg($('umsg'), '');
   const t0 = Date.now();
   const x = new XMLHttpRequest();
@@ -427,14 +458,17 @@ async function upload(f) {
     try { ok = ok && JSON.parse(x.responseText).err === 0; } catch (e) {}
     if (ok) {
       $('pb').style.width = '100%';
-      msg($('umsg'), '已存到 SD 卡：' + name + '（' + ((Date.now() - t0) / 1000).toFixed(0) + ' 秒）', 'ok');
-      if (GEXT.test(name)) {   // QQS1.8: only a G-code file can be printed
+      msg($('umsg'), '已存到 SD 卡：' + name + '（' + ((Date.now() - t0) / 1000).toFixed(0) + ' 秒）' + (thenPrint ? '，正在開始列印…' : ''), 'ok');
+      if (thenPrint) {
+        printUploaded(name).then(ok => { if (ok) msg($('umsg'), '已存到 SD 卡並開始列印：' + name, 'ok'); });
+      }
+      else if (GEXT.test(name)) {   // QQS1.8: only a G-code file can be printed
         const b = document.createElement('button'); b.className = 'pri'; b.textContent = '開始列印這個檔'; b.style.marginLeft = '8px';
         b.disabled = jobOn;
-        b.onclick = () => { b.disabled = true; printUploaded(name).then(() => { $('pc').scrollIntoView({behavior: 'smooth'}); }); };
+        b.onclick = () => { b.disabled = true; printUploaded(name).then(ok => { if (ok) msg($('umsg'), '已開始列印：' + name, 'ok'); $('pc').scrollIntoView({behavior: 'smooth'}); }); };
         $('umsg').appendChild(b);
       }
-      setTimeout(() => listDir(crumbs, true), 300);
+      if (!thenPrint) setTimeout(() => listDir(crumbs, true), 300);
     }
     else if (x.status === 409) msg($('umsg'), '印表機正在列印或傳檔，等一下再傳', 'bad');
     else msg($('umsg'), '上傳失敗（' + x.status + '）：印表機沒有接收，請看印表機畫面', 'bad');

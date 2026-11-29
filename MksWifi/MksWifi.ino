@@ -21,7 +21,7 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.8_251129";   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
+char* firmwareVersion = "QQS1.9_251129";   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
 #define QQS_HOSTNAME "QQS-Pro"   // DHCP host name (letters, digits, "-"; router lists show it)
 #define QQS_TZ_SEC (8 * 3600)    // QQS1.8: local time for the files the board writes (Taiwan, no DST)
 static uint32_t qqsClockSentMs = 0;
@@ -3149,7 +3149,9 @@ void handleUpload()
 			return;
   		}
 
-		{ qqsClockSentMs = 0; const String c = qqsClockLine(); if (c.length()) package_gcode(c, true); }   // QQS1.8: the new file's time
+		// QQS1.9: no M2016 here. An "important" G-code queued now goes out in the first TRANSFER_FRAGMENT instead of
+		// the file-start packet, which TRANSFER_GET_FILE then overwrites: the board never opened the file (QQS1.8 bug).
+		// The board keeps the clock from the status poll (sent once a minute).
 		file_fragment = 0;
 		rcv_end_flag = false;
 		transfer_file_flag = true;

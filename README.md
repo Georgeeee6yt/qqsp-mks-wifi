@@ -15,6 +15,12 @@ First commit = the published source unchanged; later commits = QQS-Pro changes (
 - QQS1.1: the 5 s status poll also sends `M2012` (Marlin QQS v3.2.13+). Its reply lines `QQS s=… p=… …` and
   `QQSN <file name>` are kept (not passed on) and returned by `/status` as `pr`, `pn` and `age` (ms since the last
   `QQS` line, -1 = never: older board firmware). While a page asks for `/status` (last 30 s) the poll runs every 2 s.
+- QQS1.9: QQS1.8 queued `M2016` as an "important" G-code right before an upload; `do_transfer` sends the important
+  buffer instead of the file-start packet, and `TRANSFER_GET_FILE` then overwrote that packet with the first block, so
+  the board never opened the file while the page said "saved" (George 2026-11-29, 6.3 MB file). Removed; the clock
+  comes from the status poll only. Page: a chosen file waits with 上傳 / 上傳後列印 / 取消 (上傳後列印 only for
+  G-code names); "print after upload" and the "print this file" button wait for a list read already running (the
+  refresh after an upload made them fail with "not found") and say "no list" apart from "not in the list".
 - QQS1.8: SNTP (`configTime`, time.stdtime.gov.tw / pool.ntp.org, UTC; +8 h added here). Once synced the status
   poll carries `M2016 T<local Unix secs>` at most once a minute, and an upload sends it first; board v3.2.24 uses it
   for the FAT times of the files it writes. `/status` adds `t` (local secs, 0 = not synced); the page footer shows
