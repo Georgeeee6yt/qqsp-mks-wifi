@@ -221,7 +221,8 @@ async function status() {
     stFail = 0;
     printer(st);
     $('st').innerHTML = esc(st.ip) + '<br>' + (st.mode === 'ap' ? '熱點 ' + esc(st.ssid) : esc(st.ssid) + ' ' + bars(st.rssi));
-    if (st.heap) $('mem').textContent = '模組 ' + esc(st.ver || '') + '　可用記憶體 ' + (st.heap / 1024).toFixed(1) + ' KB' + (st.hmin ? '（最低 ' + (st.hmin / 1024).toFixed(1) + ' KB）' : '');
+    if (st.heap) $('mem').textContent = '模組 ' + esc(st.ver || '') + '　可用記憶體 ' + (st.heap / 1024).toFixed(1) + ' KB' + (st.hmin ? '（最低 ' + (st.hmin / 1024).toFixed(1) + ' KB）' : '')
+      + ('t' in st ? (st.t ? '　已對時 ' + new Date(st.t * 1000).toISOString().slice(11, 16) : '　還沒對時') : '');
     if (!uploading) {
       $('drop').style.opacity = st.printing ? .4 : 1;
       if (st.printing) msg($('umsg'), '列印中不能上傳', 'bad');
@@ -377,15 +378,42 @@ async function printUploaded(name) {
   startPrint([{name: e.name, hex: e.hex}], e.name);
 }
 
-function upload(f) {
+// QQS1.8: a file without a G-code extension (lamp.gcode.txt, lamp.txt …) whose start reads like G-code
+const GEXT = /\.(gcode|gco|g)$/i;
+const GCMD = /^(G[0-4]|G2[18]|G29|G9[0-2]|M7[35]|M8[2-4]|M10[4-79]|M1[49]0|M20[0-9]|M22[01])(?![\d.])/i;
+async function looksGcode(f) {
+  try {
+    const t = await f.slice(0, 65536).text();
+    let g = 0, n = 0;
+    for (const l of t.split('\n')) {
+      const c = l.trim();
+      if (!c || c[0] === ';') continue;
+      n++; if (GCMD.test(c)) g++;
+    }
+    return g >= 5 && g * 2 >= n;     // at least 5 movement / heater / setup lines, and half the commands are such
+  } catch (e) { return false; }
+}
+// lamp.gcode.txt -> lamp.gcode, lamp.txt -> lamp.gcode, lamp -> lamp.gcode
+function gName(n) {
+  const m = n.match(/^(.+\.(gcode|gco|g))\.[^.]*$/i);
+  return m ? m[1] : n.replace(/(.)\.[^.]*$/, '$1') + '.gcode';
+}
+
+async function upload(f) {
   if (uploading) return;
   if (st && st.printing) { msg($('umsg'), '列印中不能上傳', 'bad'); return; }
+  let name = f.name;
+  if (!GEXT.test(name) && await looksGcode(f)) {
+    const n2 = gName(name);
+    if (confirm('「' + name + '」的內容看起來是 G-code，但副檔名不是 .gcode，印表機不能列印它。\n\n要改成「' + n2 + '」再上傳嗎？')) name = n2;
+  }
+  if (uploading || (st && st.printing)) return;   // something changed while the file was read
   uploading = true;
-  $('up').hidden = false; $('fname').textContent = f.name; $('pb').style.width = '0';
+  $('up').hidden = false; $('fname').textContent = name; $('pb').style.width = '0';
   msg($('umsg'), '');
   const t0 = Date.now();
   const x = new XMLHttpRequest();
-  x.open('POST', '/upload?X-Filename=' + encodeURIComponent(f.name));
+  x.open('POST', '/upload?X-Filename=' + encodeURIComponent(name));
   x.upload.onprogress = e => {
     if (!e.lengthComputable) return;
     const p = e.loaded / e.total, s = (Date.now() - t0) / 1000, kbs = s > 0 ? e.loaded / 1024 / s : 0;
@@ -399,11 +427,13 @@ function upload(f) {
     try { ok = ok && JSON.parse(x.responseText).err === 0; } catch (e) {}
     if (ok) {
       $('pb').style.width = '100%';
-      msg($('umsg'), '已存到 SD 卡：' + f.name + '（' + ((Date.now() - t0) / 1000).toFixed(0) + ' 秒）', 'ok');
-      const b = document.createElement('button'); b.className = 'pri'; b.textContent = '開始列印這個檔'; b.style.marginLeft = '8px';
-      b.disabled = jobOn;
-      b.onclick = () => { b.disabled = true; printUploaded(f.name).then(() => { $('pc').scrollIntoView({behavior: 'smooth'}); }); };
-      $('umsg').appendChild(b);
+      msg($('umsg'), '已存到 SD 卡：' + name + '（' + ((Date.now() - t0) / 1000).toFixed(0) + ' 秒）', 'ok');
+      if (GEXT.test(name)) {   // QQS1.8: only a G-code file can be printed
+        const b = document.createElement('button'); b.className = 'pri'; b.textContent = '開始列印這個檔'; b.style.marginLeft = '8px';
+        b.disabled = jobOn;
+        b.onclick = () => { b.disabled = true; printUploaded(name).then(() => { $('pc').scrollIntoView({behavior: 'smooth'}); }); };
+        $('umsg').appendChild(b);
+      }
       setTimeout(() => listDir(crumbs, true), 300);
     }
     else if (x.status === 409) msg($('umsg'), '印表機正在列印或傳檔，等一下再傳', 'bad');

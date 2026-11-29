@@ -10,6 +10,7 @@
 //#include <ESP8266SSDP.h>
 #include "PooledStrings.cpp"
 #include <WiFiUdp.h>
+#include <time.h>               // QQS1.8: time() after configTime()
 //#include "SPITransaction.h"
 #include "Config.h"
 #include "gcode.h"
@@ -20,8 +21,22 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.7_251127";   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
+char* firmwareVersion = "QQS1.8_251129";   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
 #define QQS_HOSTNAME "QQS-Pro"   // DHCP host name (letters, digits, "-"; router lists show it)
+#define QQS_TZ_SEC (8 * 3600)    // QQS1.8: local time for the files the board writes (Taiwan, no DST)
+static uint32_t qqsClockSentMs = 0;
+// QQS1.8: local Unix seconds from NTP, 0 = not synced yet
+static uint32_t qqsLocalTime() {
+	const time_t t = time(nullptr);   // configTime(0, ...): UTC
+	return t < 1735689600 ? 0 : uint32_t(t + QQS_TZ_SEC);
+}
+// QQS1.8: "M2016 T<local secs>" for the board (Marlin QQS v3.2.24+: FatFs file times), at most once a minute
+static String qqsClockLine() {
+	const uint32_t t = qqsLocalTime();
+	if (!t || (qqsClockSentMs && millis() - qqsClockSentMs < 60000)) return String();
+	qqsClockSentMs = millis() | 1;
+	return String(F("M2016 T")) + (unsigned long)t + '\n';
+}
 
 
 
@@ -573,6 +588,7 @@ void setup() {
 	var_init();
 
 	Serial.begin(115200);
+	configTime(0, 0, "time.stdtime.gov.tw", "pool.ntp.org");   // QQS1.8: SNTP once Wi-Fi is up (UTC; +8 h in qqsLocalTime)
 //	 Serial.begin(1958400);
 //	 Serial.begin(4500000);
 //	Serial.begin(1958400);
@@ -708,9 +724,9 @@ void query_printer_inf()
 			if(millis() - last_query_temp_time > qqsPeriod) //every 5 seconds (QQS-Pro: 2 s while a web page is open)
 			{
 				if(GET_VERSION_OK)
-					package_gcode("M27\nM992\nM994\nM991\nM997\nM2012\n", false);
+					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM2012\n"), false);
 				else
-					package_gcode("M27\nM992\nM994\nM991\nM997\nM115\nM2012\n", false);
+					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM115\nM2012\n"), false);
 				
 				/*transfer_state = TRANSFER_READY;
 				digitalWrite(EspReqTransferPin, LOW);*/
@@ -725,10 +741,10 @@ void query_printer_inf()
 				
 				if(GET_VERSION_OK)
 					//package_gcode("M27\nM997\n");
-					package_gcode("M991\nM27\nM997\nM2012\n", false);
+					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM2012\n"), false);
 				else
 					//package_gcode("M27\nM997\nM115\n");
-					package_gcode("M991\nM27\nM997\nM115\nM2012\n", false);
+					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM115\nM2012\n"), false);
 				
 				/*transfer_state = TRANSFER_READY;
 				digitalWrite(EspReqTransferPin, LOW);*/
@@ -2736,6 +2752,7 @@ void qqsHandleStatus()
 	j += F(",\"age\":"); j += qqsPrinterMs ? (long)(millis() - qqsPrinterMs) : -1L;
 	j += F(",\"heap\":"); j += ESP.getFreeHeap();
 	j += F(",\"hmin\":"); j += qqsHeapMin;
+	j += F(",\"t\":"); j += qqsLocalTime();   // QQS1.8
 	j += '}';
 	qqsWebMs = millis(); if (!qqsWebMs) qqsWebMs = 1;
 	server.sendHeader(F("Cache-Control"), F("no-cache"));
@@ -3132,6 +3149,7 @@ void handleUpload()
 			return;
   		}
 
+		{ qqsClockSentMs = 0; const String c = qqsClockLine(); if (c.length()) package_gcode(c, true); }   // QQS1.8: the new file's time
 		file_fragment = 0;
 		rcv_end_flag = false;
 		transfer_file_flag = true;

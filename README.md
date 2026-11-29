@@ -15,6 +15,12 @@ First commit = the published source unchanged; later commits = QQS-Pro changes (
 - QQS1.1: the 5 s status poll also sends `M2012` (Marlin QQS v3.2.13+). Its reply lines `QQS s=… p=… …` and
   `QQSN <file name>` are kept (not passed on) and returned by `/status` as `pr`, `pn` and `age` (ms since the last
   `QQS` line, -1 = never: older board firmware). While a page asks for `/status` (last 30 s) the poll runs every 2 s.
+- QQS1.8: SNTP (`configTime`, time.stdtime.gov.tw / pool.ntp.org, UTC; +8 h added here). Once synced the status
+  poll carries `M2016 T<local Unix secs>` at most once a minute, and an upload sends it first; board v3.2.24 uses it
+  for the FAT times of the files it writes. `/status` adds `t` (local secs, 0 = not synced); the page footer shows
+  it. Upload: a file without a .gcode/.gco/.g extension whose first 64 KB reads like G-code (at least 5 lines of
+  G0-G4/G28/G29/G90-G92/M82-M84/M104-M109/M140/M190/M200-M209/M220/M221/M73/M75 and at least half of the command
+  lines) gets a confirm box offering `lamp.gcode.txt -> lamp.gcode`; "print this file" is offered only for G-code names.
 - QQS1.7: pause / resume / stop on the printer card. `GET /ctl?go=1&a=<1 pause|2 resume|3 stop>` sends
   `M2015 A<a>` (important queue); the board answers `QQSC <code>` (0 done, 1 no print, 2 already stopping,
   3 not paused / already paused, 4 nozzle cold, 5 bad argument, 6 busy); `GET /ctl` returns `{r, ms}`.
