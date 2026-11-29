@@ -4,6 +4,7 @@
 
 | 版本 | commit | 說明 |
 |---|---|---|
+| QQS1.8 | [`fb8a807`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/fb8a807833d560332440275d2f10b276d311fea5) | QQS1.8: NTP time for the board's files (M2016); web upload offers .gcode for G-code with another extension |
 | QQS1.7 | [`3dea424`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/3dea4244f8f9a32c231179df556042a9f98798aa) | QQS1.7: pause / resume / stop buttons on the web page (/ctl -> M2015) |
 | QQS1.6 | [`c7f65f1`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/c7f65f1f68c32c77ed2aadd518bfd44f4a63bdb3) | QQS1.6: lwIP MSS 1240 instead of 536 (upload speed) |
 | QQS1.5 | [`17b8927`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/17b8927fcb051cea3ca0006d9ab1d9184cb90e0f) | QQS1.5: lwIP with MSS 536; drop clients that stop acknowledging; page polls one request at a time |
