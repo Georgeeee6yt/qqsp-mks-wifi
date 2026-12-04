@@ -147,7 +147,7 @@ footer a{color:var(--mut);font-size:13px}
 const $ = id => document.getElementById(id);
 // English page (QQS1.10): T(zh, en) for script texts, data-en on the static ones; 🌍 at the top right switches,
 // remembered in this browser; the first visit follows the browser language.
-let LANG = (() => { try { const l = localStorage.getItem('lang'); if (l) return l; } catch (e) {} return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; })();
+let LANG = (() => { try { const l = localStorage.getItem('lang'); if (l === 'zh' || l === 'en') return l; } catch (e) {} return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; })();
 const T = (zh, en) => LANG === 'en' ? en : zh;
 function applyLang() {
   document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-Hant';
@@ -512,7 +512,7 @@ $('scan').onclick = async () => {
     $('smsg').textContent = nets.length ? T('找到 ', 'Found ') + nets.length + T(' 個', '') : T('沒有找到網路', 'No networks found');
     for (const n of nets) {
       const li = document.createElement('li');
-      li.innerHTML = bars(n.rssi) + '<span class="n">' + esc(n.ssid) + '</span>' + (n.enc ? '<span class="mut">🔒</span>' : T('<span class="mut">開放</span>', '<span class="mut">open</span>'));
+      li.innerHTML = bars(n.rssi) + '<span class="n">' + esc(n.ssid) + '</span>' + (n.enc ? '<span class="mut">🔒</span>' : '<span class="mut open">' + T('開放', 'open') + '</span>');
       li.onclick = () => {
         for (const o of $('list').children) o.classList.remove('sel');
         li.classList.add('sel'); $('ssid').value = n.ssid; $('pw').value = ''; if (n.enc) $('pw').focus();
@@ -544,6 +544,9 @@ $('lang').onclick = () => {
   LANG = LANG === 'en' ? 'zh' : 'en';
   try { localStorage.setItem('lang', LANG); } catch (e) {}
   applyLang(); setMode(mode); if (flist) drawFiles(); if (st) printer(st); status();
+  // QQS1.11 (GPT review W01): scan results follow; one-off messages written in the old language are cleared
+  document.querySelectorAll('#list .open').forEach(e => { e.textContent = T('開放', 'open'); });
+  for (const id of ['fmsg', 'umsg', 'wmsg', 'smsg']) if ($(id)) $(id).textContent = '';
 };
 applyLang();
 setMode('sta');
