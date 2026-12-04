@@ -4,6 +4,7 @@
 
 | 版本 | commit | 說明 |
 |---|---|---|
+| QQS1.11 | [`5e085ef`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/5e085ef44a5c60a6ed00ada091d8c70dfc7e0293) | QQS1.11: language switch also relabels scanned open networks and clears one-off messages; a bad stored language value falls back to the browser language (GPT review W01) |
 | QQS1.10 | [`cd8c4a4`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/cd8c4a4d52906137cb293d87ae363eee5210bd67) | QQS1.10: English web page (🌍 Language at the top right, remembered per browser, first visit follows the browser language) |
 | QQS1.9 | [`5eb37a1`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/5eb37a11ad633629b1d18a9429d40b0cfb18e69c) | QQS1.9: uploads work again (no M2016 before the file-start packet); 上傳 / 上傳後列印 buttons; print-after-upload waits for the list refresh |
 | QQS1.8 | [`fb8a807`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/fb8a807833d560332440275d2f10b276d311fea5) | QQS1.8: NTP time for the board's files (M2016); web upload offers .gcode for G-code with another extension |
