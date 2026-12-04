@@ -72,11 +72,11 @@ footer a{color:var(--mut);font-size:13px}
 </style>
 </head>
 <body>
-<header><h1>QQ-S Pro</h1><div id="st">讀取中…</div></header>
+<header><h1>QQ-S Pro</h1><div id="st" data-en="Loading…">讀取中…</div><button id="lang" title="中文 / English" style="padding:4px 10px;flex-shrink:0">🌍 Language</button></header>
 <main>
 
 <section id="pc">
-  <div class="row" style="justify-content:space-between"><h2 style="margin:0">印表機</h2><span id="pstate" class="mut">讀取中…</span></div>
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0" data-en="Printer">印表機</h2><span id="pstate" class="mut">讀取中…</span></div>
   <div class="ban" style="margin-top:8px"><img id="anim" src="idle.gif" alt=""></div>
   <div id="job" hidden>
     <div class="mut" id="pname" style="margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
@@ -84,9 +84,9 @@ footer a{color:var(--mut);font-size:13px}
     <div class="bar"><i id="ppb"></i></div>
   </div>
   <div class="cards">
-    <div class="cd" id="cdh"><div class="k">噴頭 <span id="th"></span></div><div class="v" id="vh">--</div></div>
-    <div class="cd" id="cdb"><div class="k">熱床 <span id="tb"></span></div><div class="v" id="vb">--</div></div>
-    <div class="cd fan"><div class="k">風扇</div><div class="v" id="vf">--</div></div>
+    <div class="cd" id="cdh"><div class="k"><span data-en="Hotend">噴頭</span> <span id="th"></span></div><div class="v" id="vh">--</div></div>
+    <div class="cd" id="cdb"><div class="k"><span data-en="Bed">熱床</span> <span id="tb"></span></div><div class="v" id="vb">--</div></div>
+    <div class="cd fan"><div class="k" data-en="Fan">風扇</div><div class="v" id="vf">--</div></div>
   </div>
   <div class="chips" id="chips" hidden><span class="chip" id="cv"></span><span class="chip" id="cw"></span><span class="chip" id="cz"></span></div>
   <div id="ctl" hidden><button id="bpause">暫停</button><button id="bstop" class="stop">停止</button></div>
@@ -95,19 +95,19 @@ footer a{color:var(--mut);font-size:13px}
 </section>
 
 <section>
-  <div class="row" style="justify-content:space-between"><h2 style="margin:0">SD 卡</h2><button id="fref" style="padding:4px 10px">重新整理</button></div>
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0" data-en="SD card">SD 卡</h2><button id="fref" style="padding:4px 10px" data-en="Refresh">重新整理</button></div>
   <div id="crumb" style="margin-top:6px"></div>
   <ul id="files"></ul>
   <div class="msg" id="fmsg"></div>
 </section>
 
 <section>
-  <h2>上傳 G-code</h2>
-  <div id="drop">點這裡選檔案，或把檔案拖進來<br><span class="mut">存到印表機的 SD 卡</span></div>
+  <h2 data-en="Upload G-code">上傳 G-code</h2>
+  <div id="drop" data-en="Tap to pick a file, or drop it here&lt;br&gt;&lt;span class=&quot;mut&quot;&gt;Saved to the printer SD card&lt;/span&gt;">點這裡選檔案，或把檔案拖進來<br><span class="mut">存到印表機的 SD 卡</span></div>
   <input type="file" id="file" accept=".gcode,.gco,.g,.GCODE,.GCO,.G" hidden>
   <div id="up" hidden>
     <div class="row"><span id="fname" class="n"></span></div>
-    <div class="row" id="uask" hidden><button class="pri" id="bup">上傳</button><button class="pri" id="bupp">上傳後列印</button><button id="bucan">取消</button></div>
+    <div class="row" id="uask" hidden><button class="pri" id="bup" data-en="Upload">上傳</button><button class="pri" id="bupp" data-en="Upload &amp; Print">上傳後列印</button><button id="bucan" data-en="Cancel">取消</button></div>
     <div id="uprog"><div class="bar"><i id="pb"></i></div>
     <div class="mut" id="pinfo"></div></div>
   </div>
@@ -115,36 +115,50 @@ footer a{color:var(--mut);font-size:13px}
 </section>
 
 <section>
-  <h2>Wi-Fi 設定</h2>
+  <h2 data-en="Wi-Fi">Wi-Fi 設定</h2>
   <div class="row">
-    <div class="seg"><button id="mSta" class="on">連到家裡的網路</button><button id="mAp">自己開熱點</button></div>
+    <div class="seg"><button id="mSta" class="on" data-en="Join a network">連到家裡的網路</button><button id="mAp" data-en="Own hotspot">自己開熱點</button></div>
   </div>
 
   <div id="staBox">
-    <div class="row" style="margin-top:10px"><button id="scan">掃描附近的網路</button><span class="mut" id="smsg"></span></div>
+    <div class="row" style="margin-top:10px"><button id="scan" data-en="Scan networks">掃描附近的網路</button><span class="mut" id="smsg"></span></div>
     <ul id="list"></ul>
-    <label for="ssid">網路名稱</label>
+    <label for="ssid" data-en="Network name">網路名稱</label>
     <input type="text" id="ssid" maxlength="31" autocomplete="off" autocapitalize="off" spellcheck="false">
   </div>
   <div id="apBox" hidden>
-    <label for="apname">熱點名稱</label>
+    <label for="apname" data-en="Hotspot name">熱點名稱</label>
     <input type="text" id="apname" maxlength="31" value="QQS-Pro" autocomplete="off" autocapitalize="off" spellcheck="false">
   </div>
   <label for="pw" id="pwl">密碼</label>
   <div class="row" style="flex-wrap:nowrap">
     <input type="password" id="pw" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button id="eye" title="顯示密碼" style="padding:8px 10px;white-space:nowrap;flex-shrink:0">顯示</button>
+    <button id="eye" style="padding:8px 10px;white-space:nowrap;flex-shrink:0">顯示</button>
   </div>
   <div class="mut" id="pwh"></div>
-  <div class="row" style="margin-top:14px"><button id="apply" class="pri">套用並重開模組</button></div>
+  <div class="row" style="margin-top:14px"><button id="apply" class="pri" data-en="Apply &amp; restart module">套用並重開模組</button></div>
   <div class="msg" id="wmsg"></div>
 </section>
 
-<footer><a href="/config.htm">原本的 MKS 設定頁（更新模組韌體／網頁）</a><br><span id="mem"></span></footer>
+<footer><a href="/config.htm" data-en="Original MKS settings page (module firmware / web update)">原本的 MKS 設定頁（更新模組韌體／網頁）</a><br><span id="mem"></span></footer>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
+// English page (QQS1.10): T(zh, en) for script texts, data-en on the static ones; 🌍 at the top right switches,
+// remembered in this browser; the first visit follows the browser language.
+let LANG = (() => { try { const l = localStorage.getItem('lang'); if (l) return l; } catch (e) {} return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; })();
+const T = (zh, en) => LANG === 'en' ? en : zh;
+function applyLang() {
+  document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-Hant';
+  document.querySelectorAll('[data-en]').forEach(el => {
+    if (el.dataset.zh === undefined) el.dataset.zh = el.innerHTML;
+    el.innerHTML = LANG === 'en' ? el.dataset.en : el.dataset.zh;
+  });
+  $('eye').textContent = $('pw').type === 'password' ? T('顯示', 'Show') : T('隱藏', 'Hide');
+  if (!$('bstop').classList.contains('arm')) $('bstop').textContent = T('停止', 'Stop');
+  if (!st) $('pstate').textContent = T('讀取中…', 'Loading…');
+}
 let st = null, uploading = false, mode = 'sta';
 
 function bars(rssi) {
@@ -157,7 +171,7 @@ function esc(s) { return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 function msg(el, text, cls) { el.className = 'msg ' + (cls || ''); el.textContent = text; }
 
 // ---- printer card (Marlin QQS v3.2.13+ answers M2012; the module passes it on as pr / pn / age) ----
-const ST = ['閒置中', '列印中', '加熱中', '暫停', '停止中'];
+const ST = () => ([T('閒置中', 'Idle'), T('列印中', 'Printing'), T('加熱中', 'Heating'), T('暫停', 'Paused'), T('停止中', 'Stopping')]);
 const ANIM = ['idle.gif', 'print.gif', 'heat.gif', 'pause.gif', 'pause.gif'];
 let animNow = '';
 function hm(s) { s = Math.max(0, s | 0); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h + ':' + String(m).padStart(2, '0'); }
@@ -167,14 +181,14 @@ function printer(st) {
   for (const t of (st.pr || '').split(' ')) { const i = t.indexOf('='); if (i > 0) kv[t.slice(0, i)] = t.slice(i + 1); }
   if (!('s' in kv)) {
     setAnim('idle.gif'); $('job').hidden = true; $('chips').hidden = true; $('ctl').hidden = true; disarmStop();
-    $('pstate').textContent = st.printing ? '列印中' : '閒置中';
-    $('pnote').textContent = st.age < 0 ? '主板韌體 v3.2.13 以上才會顯示溫度和進度。' : '';
+    $('pstate').textContent = st.printing ? T('列印中', 'Printing') : T('閒置中', 'Idle');
+    $('pnote').textContent = st.age < 0 ? T('主板韌體 v3.2.13 以上才會顯示溫度和進度。', 'Temperatures and progress need board firmware v3.2.13+.') : '';
     return;
   }
   const s = +kv.s, num = v => (v || '0/0').split('/').map(Number);
   const [h, ht] = num(kv.t), [b, bt] = num(kv.b);
   const stale = st.age > 15000;
-  $('pstate').textContent = stale ? '主板沒有回應' : ST[s] || '';
+  $('pstate').textContent = stale ? T('主板沒有回應', 'Board not responding') : ST()[s] || '';
   setAnim(stale ? 'idle.gif' : ANIM[s] || 'idle.gif');
   $('vh').textContent = (h / 10).toFixed(0) + '°'; $('th').textContent = ht ? '→ ' + ht + '°' : '';
   $('vb').textContent = (b / 10).toFixed(0) + '°'; $('tb').textContent = bt ? '→ ' + bt + '°' : '';
@@ -187,17 +201,17 @@ function printer(st) {
     const p = +kv.p || 0;
     $('pname').textContent = st.pn || '';
     $('ppct').textContent = p + '%'; $('ppb').style.width = p + '%';
-    $('pel').textContent = '已印 ' + hm(+kv.e);
-    $('prem').textContent = +kv.r >= 0 ? '剩餘 ' + hm(+kv.r) : '剩餘 --:--';
+    $('pel').textContent = T('已印 ', 'Elapsed ') + hm(+kv.e);
+    $('prem').textContent = +kv.r >= 0 ? T('剩餘 ', 'Left ') + hm(+kv.r) : T('剩餘 --:--', 'Left --:--');
     const z = (+kv.z || 0) / 100;
-    $('cv').textContent = '速度 ' + kv.v + '%'; $('cv').className = 'chip' + (+kv.v !== 100 ? ' warn' : '');
-    $('cw').textContent = '流量 ' + kv.w + '%'; $('cw').className = 'chip' + (+kv.w !== 100 ? ' warn' : '');
-    $('cz').textContent = 'Z 微調 ' + (z > 0 ? '+' : '') + z.toFixed(2); $('cz').className = 'chip' + (z ? ' warn' : '');
+    $('cv').textContent = T('速度 ', 'Speed ') + kv.v + '%'; $('cv').className = 'chip' + (+kv.v !== 100 ? ' warn' : '');
+    $('cw').textContent = T('流量 ', 'Flow ') + kv.w + '%'; $('cw').className = 'chip' + (+kv.w !== 100 ? ' warn' : '');
+    $('cz').textContent = T('Z 微調 ', 'Z adjust ') + (z > 0 ? '+' : '') + z.toFixed(2); $('cz').className = 'chip' + (z ? ' warn' : '');
   }
   // pause / resume / stop (QQS1.7, board v3.2.22+)
   $('ctl').hidden = !job || stale;
   if (job && !stale) {
-    $('bpause').textContent = s === 3 ? '繼續' : '暫停';
+    $('bpause').textContent = s === 3 ? T('繼續', 'Resume') : T('暫停', 'Pause');
     $('bpause').className = s === 3 ? 'pri' : '';
     $('bpause').disabled = ctlBusy || s === 4;
     $('bstop').disabled = ctlBusy || s === 4;
@@ -221,24 +235,24 @@ async function status() {
     st = await r.json();
     stFail = 0;
     printer(st);
-    $('st').innerHTML = esc(st.ip) + '<br>' + (st.mode === 'ap' ? '熱點 ' + esc(st.ssid) : esc(st.ssid) + ' ' + bars(st.rssi));
-    if (st.heap) $('mem').textContent = '模組 ' + esc(st.ver || '') + '　可用記憶體 ' + (st.heap / 1024).toFixed(1) + ' KB' + (st.hmin ? '（最低 ' + (st.hmin / 1024).toFixed(1) + ' KB）' : '')
-      + ('t' in st ? (st.t ? '　已對時 ' + new Date(st.t * 1000).toISOString().slice(11, 16) : '　還沒對時') : '');
+    $('st').innerHTML = esc(st.ip) + '<br>' + (st.mode === 'ap' ? T('熱點 ', 'Hotspot ') + esc(st.ssid) : esc(st.ssid) + ' ' + bars(st.rssi));
+    if (st.heap) $('mem').textContent = T('模組 ', 'Module ') + esc(st.ver || '') + T('　可用記憶體 ', '  free memory ') + (st.heap / 1024).toFixed(1) + ' KB' + (st.hmin ? T('（最低 ', ' (min ') + (st.hmin / 1024).toFixed(1) + T(' KB）', ' KB)') : '')
+      + ('t' in st ? (st.t ? T('　已對時 ', '  time synced ') + new Date(st.t * 1000).toISOString().slice(11, 16) : T('　還沒對時', '  time not synced')) : '');
     if (!uploading) {
       $('drop').style.opacity = st.printing ? .4 : 1;
       $('bup').disabled = $('bupp').disabled = !!st.printing;               // QQS1.9
-      if (st.printing && !$('umsg').classList.contains('ok')) msg($('umsg'), '列印中不能上傳', 'bad');   // keep "已存到…並開始列印"
-      else if ($('umsg').textContent === '列印中不能上傳') msg($('umsg'), '');
+      if (st.printing && !$('umsg').classList.contains('ok')) msg($('umsg'), T('列印中不能上傳', 'Cannot upload while printing'), 'bad');   // keep "已存到…並開始列印"
+      else if ($('umsg').textContent === T('列印中不能上傳', 'Cannot upload while printing')) msg($('umsg'), '');
     }
-  } catch (e) { stFail++; $('st').textContent = '連不到模組'; }
+  } catch (e) { stFail++; $('st').textContent = T('連不到模組', 'Cannot reach the module'); }
   finally { stBusy = false; }
 }
 
 // ---- pause / resume / stop: the board does what its own buttons do (M2015) ----
-const CTL_ERR = {1: '目前沒有在列印', 2: '已經在停止了', 3: '狀態已經改變，請再看一次', 4: '噴頭沒在加熱，先在印表機上把溫度設回去',
-                 5: '參數錯誤', 6: '印表機正忙，稍後再按一次'};
+const CTL_ERR = () => ({1: T('目前沒有在列印', 'Not printing'), 2: T('已經在停止了', 'Already stopping'), 3: T('狀態已經改變，請再看一次', 'State changed, please look again'), 4: T('噴頭沒在加熱，先在印表機上把溫度設回去', 'Hotend is off; set its temperature on the printer first'),
+                 5: T('參數錯誤', 'Bad parameter'), 6: T('印表機正忙，稍後再按一次', 'Printer busy, try again shortly')});
 let ctlBusy = false, stopArm = 0;
-function disarmStop() { if (stopArm) { clearTimeout(stopArm); stopArm = 0; } $('bstop').textContent = '停止'; $('bstop').classList.remove('arm'); }
+function disarmStop() { if (stopArm) { clearTimeout(stopArm); stopArm = 0; } $('bstop').textContent = T('停止', 'Stop'); $('bstop').classList.remove('arm'); }
 async function ctl(a, what) {
   ctlBusy = true; $('bpause').disabled = $('bstop').disabled = true;
   msg($('cmsg'), what + '…');
@@ -249,18 +263,18 @@ async function ctl(a, what) {
     while (r.r < 0 && Date.now() - t0 < 6000) { await sleep(300); r = await jget('/ctl'); }
   } catch (e) { r = {r: -2}; }
   ctlBusy = false;
-  if (r.r === 0) msg($('cmsg'), what + '：已送出', 'ok');
-  else msg($('cmsg'), r.r === -2 ? '連不到模組' : r.r < 0 ? '印表機沒有回應：主板韌體要 v3.2.22 以上' : (CTL_ERR[r.r] || '印表機拒絕（' + r.r + '）'), 'bad');
+  if (r.r === 0) msg($('cmsg'), what + T('：已送出', ': sent'), 'ok');
+  else msg($('cmsg'), r.r === -2 ? T('連不到模組', 'Cannot reach the module') : r.r < 0 ? T('印表機沒有回應：主板韌體要 v3.2.22 以上', 'No answer from the printer: needs board firmware v3.2.22+') : (CTL_ERR()[r.r] || T('印表機拒絕（', 'Printer refused (') + r.r + T('）', ')')), 'bad');
   status();
 }
 $('bpause').onclick = () => { disarmStop(); ctl(st && /\bs=3\b/.test(st.pr || '') ? 2 : 1, $('bpause').textContent); };
 $('bstop').onclick = () => {
   if (!stopArm) {   // first press arms it for 4 s; the second press stops
-    $('bstop').textContent = '確定停止？再按一次'; $('bstop').classList.add('arm');
+    $('bstop').textContent = T('確定停止？再按一次', 'Stop? Tap again'); $('bstop').classList.add('arm');
     stopArm = setTimeout(disarmStop, 4000);
     return;
   }
-  disarmStop(); ctl(3, '停止');
+  disarmStop(); ctl(3, T('停止', 'Stop'));
 };
 
 // ---- upload ----
@@ -281,13 +295,13 @@ async function jget(u) { const r = await tget(u, 6000); return r.json(); }
 async function listDir(cs, quiet) {
   if (fbusy) return null;
   fbusy = true; $('fref').disabled = true;
-  if (!quiet) msg($('fmsg'), '讀取中…');
+  if (!quiet) msg($('fmsg'), T('讀取中…', 'Loading…'));
   let res = null;
   try {
     for (let attempt = 0; attempt < 2 && !res; attempt++) {
       const d = pathHex(cs);
       const g = await jget('/files?go=1&d=' + d);
-      if (g.st === 'busy') { msg($('fmsg'), '模組正在傳檔，等一下再試', 'bad'); break; }
+      if (g.st === 'busy') { msg($('fmsg'), T('模組正在傳檔，等一下再試', 'Module is transferring a file, try again shortly'), 'bad'); break; }
       const t0 = Date.now();
       while (Date.now() - t0 < 15000) {
         await sleep(300);
@@ -297,29 +311,29 @@ async function listDir(cs, quiet) {
           if (r.code === 0 && r.got < r.total && attempt === 0) break;   // lines lost on the way: ask once more
           res = r;
         }
-        else if (r.st === 'timeout') msg($('fmsg'), '印表機沒有回應：主板韌體要 v3.2.14 以上', 'bad');
+        else if (r.st === 'timeout') msg($('fmsg'), T('印表機沒有回應：主板韌體要 v3.2.14 以上', 'No answer from the printer: needs board firmware v3.2.14+'), 'bad');
         break;
       }
     }
-  } catch (e) { msg($('fmsg'), '連不到模組', 'bad'); }
+  } catch (e) { msg($('fmsg'), T('連不到模組', 'Cannot reach the module'), 'bad'); }
   fbusy = false; $('fref').disabled = false;
   if (!res) return null;
-  if (res.code === 3) { msg($('fmsg'), '找不到這個資料夾', 'bad'); return null; }
-  if (res.code === 4) { msg($('fmsg'), '讀不到 SD 卡', 'bad'); return null; }
-  if (res.code === 5) { msg($('fmsg'), '路徑不對', 'bad'); return null; }
+  if (res.code === 3) { msg($('fmsg'), T('找不到這個資料夾', 'Folder not found'), 'bad'); return null; }
+  if (res.code === 4) { msg($('fmsg'), T('讀不到 SD 卡', 'Cannot read the SD card'), 'bad'); return null; }
+  if (res.code === 5) { msg($('fmsg'), T('路徑不對', 'Bad path'), 'bad'); return null; }
   crumbs = cs;
   // directory order: folders first, then files newest first (like the printer's list)
   const all = res.f.map(([dir, size, hex, name]) => ({dir: !!dir, size, hex, name}));
   flist = all.filter(e => e.dir).reverse().concat(all.filter(e => !e.dir).reverse());
   drawFiles();
-  msg($('fmsg'), flist.length ? '' : '這裡沒有 G-code 檔案');
-  if (res.code === 1) msg($('fmsg'), '檔案太多，只列出前 ' + res.got + ' 個');
+  msg($('fmsg'), flist.length ? '' : T('這裡沒有 G-code 檔案', 'No G-code files here'));
+  if (res.code === 1) msg($('fmsg'), T('檔案太多，只列出前 ', 'Too many files, showing the first ') + res.got + T(' 個', ''));
   return flist;
 }
 
 function drawFiles() {
   const c = $('crumb'); c.innerHTML = ''; c.hidden = !crumbs.length;   // only inside a folder
-  const root = document.createElement('a'); root.textContent = 'SD 卡'; root.onclick = () => listDir([]);
+  const root = document.createElement('a'); root.textContent = T('SD 卡', 'SD card'); root.onclick = () => listDir([]);
   c.appendChild(root);
   crumbs.forEach((k, i) => {
     c.appendChild(document.createTextNode(' › '));
@@ -337,10 +351,10 @@ function drawFiles() {
       ul.querySelectorAll('.cf').forEach(x => x.remove());
       if (open) return;
       const cf = document.createElement('div'); cf.className = 'cf';
-      const go = document.createElement('button'); go.className = 'pri'; go.textContent = '開始列印';
-      const no = document.createElement('button'); no.textContent = '取消';
+      const go = document.createElement('button'); go.className = 'pri'; go.textContent = T('開始列印', 'Print');
+      const no = document.createElement('button'); no.textContent = T('取消', 'Cancel');
       const note = document.createElement('span'); note.className = 'mut';
-      go.disabled = jobOn; if (jobOn) note.textContent = '印表機正在列印';
+      go.disabled = jobOn; if (jobOn) note.textContent = T('印表機正在列印', 'Printer is printing');
       go.onclick = () => startPrint(crumbs.concat([{name: e.name, hex: e.hex}]), e.name);
       no.onclick = () => cf.remove();
       const full = document.createElement('div'); full.className = 'mut'; full.style.cssText = 'width:100%;word-break:break-all';
@@ -352,22 +366,22 @@ function drawFiles() {
   }
 }
 
-const PRINT_ERR = {1: '印表機已經有工作在進行', 2: '印表機正在使用其他功能（移動中，或不在主畫面／選檔畫面），回到主畫面再試', 3: '找不到這個檔案，請重新整理清單', 4: '讀不到 SD 卡', 5: '路徑太長（資料夾太深）', 9: '模組正在傳檔'};
+const PRINT_ERR = () => ({1: T('印表機已經有工作在進行', 'Printer already has a job'), 2: T('印表機正在使用其他功能（移動中，或不在主畫面／選檔畫面），回到主畫面再試', 'Printer is busy (moving, or not on the main / file screen); go back to the main screen and retry'), 3: T('找不到這個檔案，請重新整理清單', 'File not found, refresh the list'), 4: T('讀不到 SD 卡', 'Cannot read the SD card'), 5: T('路徑太長（資料夾太深）', 'Path too long (folders too deep)'), 9: T('模組正在傳檔', 'Module is transferring a file')});
 async function startPrint(cs, name) {
   $('files').querySelectorAll('.cf button').forEach(b => b.disabled = true);
-  msg($('fmsg'), '送出中…');
+  msg($('fmsg'), T('送出中…', 'Sending…'));
   let r = {r: -1};
   try {
     r = await jget('/print?go=1&f=' + pathHex(cs));
     const t0 = Date.now();
     while (r.r < 0 && Date.now() - t0 < 6000) { await sleep(300); r = await jget('/print'); }
-  } catch (e) { msg($('fmsg'), '連不到模組', 'bad'); return -2; }
+  } catch (e) { msg($('fmsg'), T('連不到模組', 'Cannot reach the module'), 'bad'); return -2; }
   if (r.r === 0) {
-    msg($('fmsg'), '已開始列印：' + name, 'ok');
+    msg($('fmsg'), T('已開始列印：', 'Printing: ') + name, 'ok');
     $('files').querySelectorAll('.cf').forEach(x => x.remove());
     status(); $('pc').scrollIntoView({behavior: 'smooth'});
   }
-  else msg($('fmsg'), r.r < 0 ? '印表機沒有回應：主板韌體要 v3.2.14 以上' : (PRINT_ERR[r.r] || '印表機拒絕（' + r.r + '）'), 'bad');
+  else msg($('fmsg'), r.r < 0 ? T('印表機沒有回應：主板韌體要 v3.2.14 以上', 'No answer from the printer: needs board firmware v3.2.14+') : (PRINT_ERR()[r.r] || T('印表機拒絕（', 'Printer refused (') + r.r + T('）', ')')), 'bad');
   $('files').querySelectorAll('.cf button.pri').forEach(b => b.disabled = jobOn);
   return r.r;
 }
@@ -380,16 +394,16 @@ async function printUploaded(name) {
   for (let attempt = 0; attempt < 2; attempt++) {
     for (let t0 = Date.now(); fbusy && Date.now() - t0 < 30000; ) await sleep(300);
     const l = await listDir([], true);
-    if (!l) { msg($('umsg'), '讀不到 SD 卡清單，請稍後從下方 SD 卡區開印', 'bad'); return false; }
+    if (!l) { msg($('umsg'), T('讀不到 SD 卡清單，請稍後從下方 SD 卡區開印', 'Cannot read the SD list; start the print from the SD card section below later'), 'bad'); return false; }
     const e = l.find(x => !x.dir && x.name === name) || l.find(x => !x.dir && x.name.toLowerCase() === name.toLowerCase());
     if (e) {
       const r = await startPrint([{name: e.name, hex: e.hex}], e.name);
-      if (r !== 0) msg($('umsg'), '沒有開始列印，原因見下方 SD 卡區', 'bad');
+      if (r !== 0) msg($('umsg'), T('沒有開始列印，原因見下方 SD 卡區', 'Print not started; see the SD card section below'), 'bad');
       return r === 0;
     }
     if (!attempt) await sleep(2000);          // the board may still be closing the file
   }
-  msg($('umsg'), '在 SD 卡根目錄找不到「' + name + '」：檔案可能沒有存成功', 'bad');
+  msg($('umsg'), T('在 SD 卡根目錄找不到「', 'Not found in the SD card root: "') + name + T('」：檔案可能沒有存成功', '"; the file may not have been saved'), 'bad');
   return false;
 }
 
@@ -421,15 +435,15 @@ async function pick(f) {
   let name = f.name;
   if (!GEXT.test(name) && await looksGcode(f)) {
     const n2 = gName(name);
-    if (confirm('「' + name + '」的內容看起來是 G-code，但副檔名不是 .gcode，印表機不能列印它。\n\n要改成「' + n2 + '」嗎？')) name = n2;
+    if (confirm(T('「', '"') + name + T('」的內容看起來是 G-code，但副檔名不是 .gcode，印表機不能列印它。\n\n要改成「', '" looks like G-code but is not named .gcode, so the printer cannot print it.\n\nRename it to "') + n2 + T('」嗎？', '"?'))) name = n2;
   }
   if (uploading) return;
   pending = {f, name};
   $('up').hidden = false; $('uask').hidden = false; $('uprog').hidden = true;
-  $('fname').textContent = name + '（' + (f.size / 1048576).toFixed(1) + ' MB）';
+  $('fname').textContent = name + T('（', ' (') + (f.size / 1048576).toFixed(1) + T(' MB）', ' MB)');
   $('bupp').hidden = !GEXT.test(name);          // only a G-code file can be printed
   $('bup').disabled = $('bupp').disabled = !!(st && st.printing);
-  msg($('umsg'), st && st.printing ? '列印中不能上傳' : (GEXT.test(name) ? '' : '這不是 G-code 檔名，上傳後不能列印'), st && st.printing ? 'bad' : '');
+  msg($('umsg'), st && st.printing ? T('列印中不能上傳', 'Cannot upload while printing') : (GEXT.test(name) ? '' : T('這不是 G-code 檔名，上傳後不能列印', 'Not a G-code file name; it cannot be printed after upload')), st && st.printing ? 'bad' : '');
 }
 $('bup').onclick = () => { if (pending) upload(pending.f, pending.name, false); };
 $('bupp').onclick = () => { if (pending) upload(pending.f, pending.name, true); };
@@ -437,10 +451,10 @@ $('bucan').onclick = () => { pending = null; $('up').hidden = true; msg($('umsg'
 
 function upload(f, name, thenPrint) {
   if (uploading) return;
-  if (st && st.printing) { msg($('umsg'), '列印中不能上傳', 'bad'); return; }
+  if (st && st.printing) { msg($('umsg'), T('列印中不能上傳', 'Cannot upload while printing'), 'bad'); return; }
   uploading = true; pending = null;
   $('uask').hidden = true; $('uprog').hidden = false;
-  $('fname').textContent = name + (thenPrint ? '　→ 傳完自動開始列印' : ''); $('pb').style.width = '0';
+  $('fname').textContent = name + (thenPrint ? T('　→ 傳完自動開始列印', '  → prints when uploaded') : ''); $('pb').style.width = '0';
   msg($('umsg'), '');
   const t0 = Date.now();
   const x = new XMLHttpRequest();
@@ -450,7 +464,7 @@ function upload(f, name, thenPrint) {
     const p = e.loaded / e.total, s = (Date.now() - t0) / 1000, kbs = s > 0 ? e.loaded / 1024 / s : 0;
     $('pb').style.width = (p * 100).toFixed(1) + '%';
     const left = kbs > 0 ? Math.round((e.total - e.loaded) / 1024 / kbs) : 0;
-    $('pinfo').textContent = (e.loaded / 1048576).toFixed(1) + ' / ' + (e.total / 1048576).toFixed(1) + ' MB　' + kbs.toFixed(0) + ' KB/s　還要約 ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    $('pinfo').textContent = (e.loaded / 1048576).toFixed(1) + ' / ' + (e.total / 1048576).toFixed(1) + T(' MB　', ' MB  ') + kbs.toFixed(0) + T(' KB/s　還要約 ', ' KB/s  about ') + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
   };
   x.onload = () => {
     uploading = false;
@@ -458,23 +472,23 @@ function upload(f, name, thenPrint) {
     try { ok = ok && JSON.parse(x.responseText).err === 0; } catch (e) {}
     if (ok) {
       $('pb').style.width = '100%';
-      msg($('umsg'), '已存到 SD 卡：' + name + '（' + ((Date.now() - t0) / 1000).toFixed(0) + ' 秒）' + (thenPrint ? '，正在開始列印…' : ''), 'ok');
+      msg($('umsg'), T('已存到 SD 卡：', 'Saved to SD: ') + name + T('（', ' (') + ((Date.now() - t0) / 1000).toFixed(0) + T(' 秒）', ' s)') + (thenPrint ? T('，正在開始列印…', ', starting the print…') : ''), 'ok');
       if (thenPrint) {
-        printUploaded(name).then(ok => { if (ok) msg($('umsg'), '已存到 SD 卡並開始列印：' + name, 'ok'); });
+        printUploaded(name).then(ok => { if (ok) msg($('umsg'), T('已存到 SD 卡並開始列印：', 'Saved to SD and printing: ') + name, 'ok'); });
       }
       else if (GEXT.test(name)) {   // QQS1.8: only a G-code file can be printed
-        const b = document.createElement('button'); b.className = 'pri'; b.textContent = '開始列印這個檔'; b.style.marginLeft = '8px';
+        const b = document.createElement('button'); b.className = 'pri'; b.textContent = T('開始列印這個檔', 'Print this file'); b.style.marginLeft = '8px';
         b.disabled = jobOn;
-        b.onclick = () => { b.disabled = true; printUploaded(name).then(ok => { if (ok) msg($('umsg'), '已開始列印：' + name, 'ok'); $('pc').scrollIntoView({behavior: 'smooth'}); }); };
+        b.onclick = () => { b.disabled = true; printUploaded(name).then(ok => { if (ok) msg($('umsg'), T('已開始列印：', 'Printing: ') + name, 'ok'); $('pc').scrollIntoView({behavior: 'smooth'}); }); };
         $('umsg').appendChild(b);
       }
       if (!thenPrint) setTimeout(() => listDir(crumbs, true), 300);
     }
-    else if (x.status === 409) msg($('umsg'), '印表機正在列印或傳檔，等一下再傳', 'bad');
-    else msg($('umsg'), '上傳失敗（' + x.status + '）：印表機沒有接收，請看印表機畫面', 'bad');
+    else if (x.status === 409) msg($('umsg'), T('印表機正在列印或傳檔，等一下再傳', 'Printer is printing or receiving a file, try later'), 'bad');
+    else msg($('umsg'), T('上傳失敗（', 'Upload failed (') + x.status + T('）：印表機沒有接收，請看印表機畫面', '): the printer did not take it, check its screen'), 'bad');
     status();
   };
-  x.onerror = () => { uploading = false; msg($('umsg'), '連線中斷，上傳沒有完成', 'bad'); status(); };
+  x.onerror = () => { uploading = false; msg($('umsg'), T('連線中斷，上傳沒有完成', 'Connection lost, upload incomplete'), 'bad'); status(); };
   x.send(f);
 }
 
@@ -483,49 +497,55 @@ function setMode(m) {
   mode = m;
   $('mSta').className = m === 'sta' ? 'on' : ''; $('mAp').className = m === 'ap' ? 'on' : '';
   $('staBox').hidden = m !== 'sta'; $('apBox').hidden = m !== 'ap';
-  $('pwl').textContent = m === 'ap' ? '熱點密碼（空白＝不設密碼）' : '密碼';
-  $('pwh').textContent = m === 'ap' ? '要設密碼的話至少 8 個字。之後用手機連這個熱點，網址通常是 192.168.4.1。' : '';
+  $('pwl').textContent = m === 'ap' ? T('熱點密碼（空白＝不設密碼）', 'Hotspot password (empty = none)') : T('密碼', 'Password');
+  $('pwh').textContent = m === 'ap' ? T('要設密碼的話至少 8 個字。之後用手機連這個熱點，網址通常是 192.168.4.1。', 'At least 8 characters if set. Then join this hotspot; the address is usually 192.168.4.1.') : '';
 }
 $('mSta').onclick = () => setMode('sta');
 $('mAp').onclick = () => setMode('ap');
-$('eye').onclick = () => { const t = $('pw').type === 'password'; $('pw').type = t ? 'text' : 'password'; $('eye').textContent = t ? '隱藏' : '顯示'; };
+$('eye').onclick = () => { const t = $('pw').type === 'password'; $('pw').type = t ? 'text' : 'password'; $('eye').textContent = t ? T('隱藏', 'Hide') : T('顯示', 'Show'); };
 
 $('scan').onclick = async () => {
-  $('scan').disabled = true; $('smsg').textContent = '掃描中（約 3 秒）…'; $('list').innerHTML = '';
+  $('scan').disabled = true; $('smsg').textContent = T('掃描中（約 3 秒）…', 'Scanning (about 3 s)…'); $('list').innerHTML = '';
   try {
     const r = await fetch('/scan', {cache: 'no-store'});
     const nets = await r.json();
-    $('smsg').textContent = nets.length ? '找到 ' + nets.length + ' 個' : '沒有找到網路';
+    $('smsg').textContent = nets.length ? T('找到 ', 'Found ') + nets.length + T(' 個', '') : T('沒有找到網路', 'No networks found');
     for (const n of nets) {
       const li = document.createElement('li');
-      li.innerHTML = bars(n.rssi) + '<span class="n">' + esc(n.ssid) + '</span>' + (n.enc ? '<span class="mut">🔒</span>' : '<span class="mut">開放</span>');
+      li.innerHTML = bars(n.rssi) + '<span class="n">' + esc(n.ssid) + '</span>' + (n.enc ? '<span class="mut">🔒</span>' : T('<span class="mut">開放</span>', '<span class="mut">open</span>'));
       li.onclick = () => {
         for (const o of $('list').children) o.classList.remove('sel');
         li.classList.add('sel'); $('ssid').value = n.ssid; $('pw').value = ''; if (n.enc) $('pw').focus();
       };
       $('list').appendChild(li);
     }
-  } catch (e) { $('smsg').textContent = '掃描失敗'; }
+  } catch (e) { $('smsg').textContent = T('掃描失敗', 'Scan failed'); }
   $('scan').disabled = false;
 };
 
 $('apply').onclick = async () => {
   const name = (mode === 'ap' ? $('apname').value : $('ssid').value).trim(), pw = $('pw').value;
-  if (!name) { msg($('wmsg'), mode === 'ap' ? '請輸入熱點名稱' : '請選一個網路或輸入名稱', 'bad'); return; }
-  if (mode === 'ap' && pw.length > 0 && pw.length < 8) { msg($('wmsg'), '熱點密碼至少 8 個字（或留空）', 'bad'); return; }
-  const what = mode === 'ap' ? '改成自己開熱點「' + name + '」' : '連到「' + name + '」';
-  if (!confirm(what + '？\n\n模組會存檔並重開，這個頁面會斷線。' + (mode === 'sta' ? '連上後的新 IP 請看印表機的 Wi-Fi 分頁。\n連不上的話，模組大約 30 秒後會自己開一個 MKSWIFI 開頭的熱點，也可以在印表機上重新設定。' : '\n重開後請用手機連熱點，網址通常是 192.168.4.1。'))) return;
+  if (!name) { msg($('wmsg'), mode === 'ap' ? T('請輸入熱點名稱', 'Enter a hotspot name') : T('請選一個網路或輸入名稱', 'Pick a network or type its name'), 'bad'); return; }
+  if (mode === 'ap' && pw.length > 0 && pw.length < 8) { msg($('wmsg'), T('熱點密碼至少 8 個字（或留空）', 'Hotspot password: 8+ characters (or empty)'), 'bad'); return; }
+  const what = mode === 'ap' ? T('改成自己開熱點「', 'Switch to own hotspot "') + name + T('」', '"') : T('連到「', 'Join "') + name + T('」', '"');
+  if (!confirm(what + T('？\n\n模組會存檔並重開，這個頁面會斷線。', '?\n\nThe module saves and restarts; this page will disconnect.') + (mode === 'sta' ? T('連上後的新 IP 請看印表機的 Wi-Fi 分頁。\n連不上的話，模組大約 30 秒後會自己開一個 MKSWIFI 開頭的熱點，也可以在印表機上重新設定。', 'The new IP shows on the printer Wi-Fi tab.\nIf it cannot connect, after about 30 s the module opens a hotspot starting with MKSWIFI; you can also set it up on the printer.') : T('\n重開後請用手機連熱點，網址通常是 192.168.4.1。', '\nAfter the restart join the hotspot; the address is usually 192.168.4.1.')))) return;
   $('apply').disabled = true;
   const q = 'wifi_mode=' + (mode === 'ap' ? 'wifi_mode_ap' : 'wifi_mode_sta') + '&hidden_ssid=' + encodeURIComponent(name) + '&password=' + encodeURIComponent(pw);
   try {
     const r = await fetch('/update_cfg?' + q, {cache: 'no-store'});
     const t = await r.text();
-    if (r.ok && /success/i.test(t)) msg($('wmsg'), '已存檔，模組重開中。' + (mode === 'sta' ? '新的 IP 會顯示在印表機的 Wi-Fi 分頁。' : '請改連熱點「' + name + '」。'), 'ok');
-    else msg($('wmsg'), '模組沒有接受：' + t.replace(/<[^>]+>/g, ' ').trim(), 'bad');
-  } catch (e) { msg($('wmsg'), '已送出，模組應該正在重開。', 'ok'); }
+    if (r.ok && /success/i.test(t)) msg($('wmsg'), T('已存檔，模組重開中。', 'Saved, module restarting. ') + (mode === 'sta' ? T('新的 IP 會顯示在印表機的 Wi-Fi 分頁。', 'The new IP will show on the printer Wi-Fi tab.') : T('請改連熱點「', 'Join the hotspot "') + name + T('」。', '".')), 'ok');
+    else msg($('wmsg'), T('模組沒有接受：', 'Module refused: ') + t.replace(/<[^>]+>/g, ' ').trim(), 'bad');
+  } catch (e) { msg($('wmsg'), T('已送出，模組應該正在重開。', 'Sent; the module should be restarting.'), 'ok'); }
   $('apply').disabled = false;
 };
 
+$('lang').onclick = () => {
+  LANG = LANG === 'en' ? 'zh' : 'en';
+  try { localStorage.setItem('lang', LANG); } catch (e) {}
+  applyLang(); setMode(mode); if (flist) drawFiles(); if (st) printer(st); status();
+};
+applyLang();
 setMode('sta');
 status();
 // The list after the animations have loaded (the module serves one request at a time)
