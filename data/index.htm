@@ -28,6 +28,7 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}
 #drop.on{border-color:var(--acc)}
 .bar{height:8px;background:#111;border-radius:4px;overflow:hidden;margin:10px 0 4px}
 .bar i{display:block;height:100%;width:0;background:var(--acc)}
+.wake{display:block;width:100%;height:32px;border-radius:4px;margin:6px 0 2px;object-fit:cover;background:#111}
 #list{margin:8px 0 0;padding:0;list-style:none;max-height:300px;overflow:auto}
 #list li{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line);cursor:pointer}
 #list li:hover,#list li.sel{background:#2c2c2c}
@@ -449,6 +450,27 @@ $('bup').onclick = () => { if (pending) upload(pending.f, pending.name, false); 
 $('bupp').onclick = () => { if (pending) upload(pending.f, pending.name, true); };
 $('bucan').onclick = () => { pending = null; $('up').hidden = true; msg($('umsg'), ''); };
 
+// QQS1.12: keep the phone's screen on while uploading: a sleeping screen stops the browser, and with it the upload.
+// Wake Lock needs HTTPS, which the printer cannot have, so a small looping video plays under the progress bar
+// (browsers keep the screen on while a visible video plays). Wake Lock is still tried first where it exists.
+const NOSLEEP = 'data:video/mp4;base64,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/X//rh16y9Ei+Xx3L1i+Xw495fGjLy+HHvL40Zal8dy8EfhvpRdS+O5esXy+HHvL40ZKAAAARkGaYFfFiQSbvg6ghLCPAGXYesHwQ3GgU+w/4IcNQQLsN+vfq8cMvv1///+/V44Zff/1wm2uHfquFdcddcK64/f1wrrj64AAAAA8QZqAR8IwQ4ZQGgRWYEN4oZ36KdPvDLUv////69//9e///r3/634YDNdExBdcK6pQ69qwJ1YevVVe+rAkAAAANEGaoEfhENQ+9/iL0Od8b7+GQx/////////+r/////+Ea6vL16uvX1w+sEnXvqw83hhABUAAAAAqQZrAV8Sckby/2isf//4IsMSm/l//1c/9XPrl6Vz36WOe/q5/6uf9wn17AAAAHkGa4GfhMmH3vhkNf//////9Hd//////6u+rHhGFIAAAAG1BmwBX48EVwq5PmJQ7IWOZfwRYQOApdOvBFhMxrwcEIIva9/6s/9Wf/////+rP/9ycEZMOPP+XwR8eXjnwR8OPP+Xy8L1UUwUAp4IAQ8FAKeCAEPwR8OPXmOCgFPDAZ+vzggBDwQAh4KgU8MBnAAAAN0GbIFfhEEMKV+YM7ghh97+41BDClfmCG7h97//3D73/3HDL/ueX48If/////Xv///3H8vh48WAAAAA+QZtAZ8SJVhqGShkQAV/gkrP+55xgP9/+gQwygAr+UMZUCGOZfxD/X+VfXv//////Xv/+yDeP7q8vXp+sU8AAAAAgQZtgZ8JwQxdIYXOE/1//////////////9XeH3sf1wlgAAAAuQZuAZ+EQQ45lziQ9KnHsEOFuXYYZDH////////////9fe7+4rqwJwScN9LxAsAAAACNBm6B34RBFGF/lwyGP///////////////CMRzeM5Lm8ZyFQAAAABtBm8Ah+E1Oo8hIVav9///////////////+4TgAAAAfQZvgKfjyTdQvypXPkqTPCoU//////////79f/8sKQA==';
+let wakeV = null, wakeL = null;
+function wakeOn() {
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { wakeL = l; }, () => {}); } catch (e) {}
+  if (!wakeV) {
+    wakeV = document.createElement('video'); wakeV.className = 'wake';
+    wakeV.muted = true; wakeV.loop = true; wakeV.playsInline = true;
+    wakeV.setAttribute('muted', ''); wakeV.setAttribute('playsinline', ''); wakeV.src = NOSLEEP;
+    $('uprog').appendChild(wakeV);
+  }
+  wakeV.hidden = false;
+  try { const p = wakeV.play(); if (p) p.catch(() => {}); } catch (e) {}
+}
+function wakeOff() {
+  if (wakeL) { try { wakeL.release(); } catch (e) {} wakeL = null; }
+  if (wakeV) { wakeV.pause(); wakeV.hidden = true; }
+}
+
 function upload(f, name, thenPrint) {
   if (uploading) return;
   if (st && st.printing) { msg($('umsg'), T('列印中不能上傳', 'Cannot upload while printing'), 'bad'); return; }
@@ -456,6 +478,7 @@ function upload(f, name, thenPrint) {
   $('uask').hidden = true; $('uprog').hidden = false;
   $('fname').textContent = name + (thenPrint ? T('　→ 傳完自動開始列印', '  → prints when uploaded') : ''); $('pb').style.width = '0';
   msg($('umsg'), '');
+  wakeOn();
   const t0 = Date.now();
   const x = new XMLHttpRequest();
   x.open('POST', '/upload?X-Filename=' + encodeURIComponent(name));
@@ -467,7 +490,7 @@ function upload(f, name, thenPrint) {
     $('pinfo').textContent = (e.loaded / 1048576).toFixed(1) + ' / ' + (e.total / 1048576).toFixed(1) + T(' MB　', ' MB  ') + kbs.toFixed(0) + T(' KB/s　還要約 ', ' KB/s  about ') + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
   };
   x.onload = () => {
-    uploading = false;
+    uploading = false; wakeOff();
     let ok = x.status === 200;
     try { ok = ok && JSON.parse(x.responseText).err === 0; } catch (e) {}
     if (ok) {
@@ -488,7 +511,7 @@ function upload(f, name, thenPrint) {
     else msg($('umsg'), T('上傳失敗（', 'Upload failed (') + x.status + T('）：印表機沒有接收，請看印表機畫面', '): the printer did not take it, check its screen'), 'bad');
     status();
   };
-  x.onerror = () => { uploading = false; msg($('umsg'), T('連線中斷，上傳沒有完成', 'Connection lost, upload incomplete'), 'bad'); status(); };
+  x.onerror = () => { uploading = false; wakeOff(); msg($('umsg'), T('連線中斷，上傳沒有完成', 'Connection lost, upload incomplete'), 'bad'); status(); };
   x.send(f);
 }
 

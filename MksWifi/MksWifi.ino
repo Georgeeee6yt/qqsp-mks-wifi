@@ -21,7 +21,10 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.11_261204";   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
+char* firmwareVersion = "QQS1.12_261221";
+// QQS1.12: 4 Mbps uploads, agreed on the status poll ("M2012 H" -> "... h=1"), see TRANSFER_GET_FILE
+static bool qqsHsAck = false, qqsUpHs = false, qqsFast = false;
+static uint32_t qqsHsAckMs = 0;   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
 #define QQS_HOSTNAME "QQS-Pro"   // DHCP host name (letters, digits, "-"; router lists show it)
 #define QQS_TZ_SEC (8 * 3600)    // QQS1.8: local time for the files the board writes (Taiwan, no DST)
 static uint32_t qqsClockSentMs = 0;
@@ -724,9 +727,9 @@ void query_printer_inf()
 			if(millis() - last_query_temp_time > qqsPeriod) //every 5 seconds (QQS-Pro: 2 s while a web page is open)
 			{
 				if(GET_VERSION_OK)
-					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM2012\n"), false);
+					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM2012 H\n"), false);
 				else
-					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM115\nM2012\n"), false);
+					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM115\nM2012 H\n"), false);
 				
 				/*transfer_state = TRANSFER_READY;
 				digitalWrite(EspReqTransferPin, LOW);*/
@@ -741,10 +744,10 @@ void query_printer_inf()
 				
 				if(GET_VERSION_OK)
 					//package_gcode("M27\nM997\n");
-					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM2012\n"), false);
+					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM2012 H\n"), false);
 				else
 					//package_gcode("M27\nM997\nM115\n");
-					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM115\nM2012\n"), false);
+					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM115\nM2012 H\n"), false);
 				
 				/*transfer_state = TRANSFER_READY;
 				digitalWrite(EspReqTransferPin, LOW);*/
@@ -1710,12 +1713,16 @@ void do_transfer()
 			break;
 			
 		case TRANSFER_GET_FILE:
-			//if(Serial.baudRate() != 4500000)
-			if(Serial.baudRate() != 1958400)
+			// QQS1.12: 4,000,000 baud when the board said h=1 on the last status poll (Marlin QQS v3.4.5+), else
+			// 1,958,400 as before. Picked once per upload; the board picks the same from the same poll. 80 MHz / 20
+			// here and 72 MHz / 18 on the board: both exact (1,958,400 really runs at 2,000,000 against 1,945,946).
+			if(!qqsFast)
 			{
+				qqsUpHs = qqsHsAck && (millis() - qqsHsAckMs < 15000);
+				qqsHsAck = false;   // the next upload needs a fresh h=1 (the board re-arms on the same poll)
 				Serial.flush();
-				Serial.begin(1958400);
-				// Serial.begin(4500000);
+				Serial.begin(qqsUpHs ? 4000000 : 1958400);
+				qqsFast = true;
 			}
 			
 			 
@@ -1812,6 +1819,7 @@ void do_transfer()
 						Serial.flush();
 						 Serial.begin(115200);
 					}
+					qqsFast = false;
 					transfer_file_flag = false;
 					rcv_end_flag = false;
 					transfer_state = TRANSFER_IDLE;
@@ -2780,7 +2788,11 @@ static bool qqsBoardLine(const uint8_t *msg, uint16_t len)
 	while (n < len && msg[n] != '\r' && msg[n] != '\n' && msg[n] != 0) n++;
 	String line; line.reserve(n + 1);
 	for (uint16_t i = 0; i < n; i++) line += (char)msg[i];
-	if (line.startsWith("QQS s=")) { line.trim(); qqsPrinterLine = line.substring(4); qqsPrinterMs = millis(); return true; }
+	if (line.startsWith("QQS s=")) {
+		line.trim(); qqsPrinterLine = line.substring(4); qqsPrinterMs = millis();
+		qqsHsAck = line.indexOf(" h=1") >= 0; qqsHsAckMs = qqsPrinterMs;   // QQS1.12: board takes 4 Mbps uploads
+		return true;
+	}
 	if (line.startsWith("QQSN ")) { qqsPrinterName = line.substring(5); return true; }
 	if (line.startsWith("QQSF ")) {   // QQSF <d|f> <size> <hex 8.3 name> <name>
 		if (!qqsList.on || qqsList.done) return true;
@@ -3296,8 +3308,8 @@ void handleUpload()
 			{
 				Serial.flush();
 				Serial.begin(115200);
-				// Serial.begin(4500000);
 			}
+			qqsFast = false;
 			
 			//Serial.println("timeout" );
 			
