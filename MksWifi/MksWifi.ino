@@ -21,10 +21,20 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.12_261221";
+char* firmwareVersion = "QQS1.12_261221b";
 // QQS1.12: 4 Mbps uploads, agreed on the status poll ("M2012 H" -> "... h=1"), see TRANSFER_GET_FILE
 static bool qqsHsAck = false, qqsUpHs = false, qqsFast = false;
-static uint32_t qqsHsAckMs = 0;   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
+static uint32_t qqsHsAckMs = 0;
+// QQS1.12: change the UART speed by its clock divider only. Serial.begin() first un-initialises the port and
+// sets TX (GPIO1) to INPUT for a moment; the board, already listening at the new speed, took that dip for a
+// byte (0xFF): every upload packet arrived one byte late, "H" bad head at 4 Mbps. Serial.flush() returns when
+// the FIFO is empty, the last byte can still be shifting out: wait one 115200 byte time before switching.
+static void qqsUartSpeed(uint32_t baud)
+{
+	Serial.flush();
+	delayMicroseconds(120);
+	USD(0) = ESP8266_CLOCK / baud;
+}   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
 #define QQS_HOSTNAME "QQS-Pro"   // DHCP host name (letters, digits, "-"; router lists show it)
 #define QQS_TZ_SEC (8 * 3600)    // QQS1.8: local time for the files the board writes (Taiwan, no DST)
 static uint32_t qqsClockSentMs = 0;
@@ -1720,8 +1730,7 @@ void do_transfer()
 			{
 				qqsUpHs = qqsHsAck && (millis() - qqsHsAckMs < 15000);
 				qqsHsAck = false;   // the next upload needs a fresh h=1 (the board re-arms on the same poll)
-				Serial.flush();
-				Serial.begin(qqsUpHs ? 4000000 : 1958400);
+				qqsUartSpeed(qqsUpHs ? 4000000 : 1958400);
 				qqsFast = true;
 			}
 			
@@ -1814,11 +1823,7 @@ void do_transfer()
 				if(rcv_end_flag && (readBytes < FILE_BLOCK_SIZE))
 				{							
 					
-					if(Serial.baudRate() != 115200)
-					{
-						Serial.flush();
-						 Serial.begin(115200);
-					}
+					if(qqsFast) qqsUartSpeed(115200);
 					qqsFast = false;
 					transfer_file_flag = false;
 					rcv_end_flag = false;
@@ -3304,11 +3309,7 @@ void handleUpload()
 			
 			//Serial.print("postLength:");
 			//Serial.println(postLength );
-			if(Serial.baudRate() != 115200)
-			{
-				Serial.flush();
-				Serial.begin(115200);
-			}
+			if(qqsFast) qqsUartSpeed(115200);
 			qqsFast = false;
 			
 			//Serial.println("timeout" );
