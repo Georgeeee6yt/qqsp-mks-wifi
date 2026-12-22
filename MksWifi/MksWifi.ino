@@ -21,10 +21,19 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.12_261221b";
-// QQS1.12: 4 Mbps uploads, agreed on the status poll ("M2012 H" -> "... h=1"), see TRANSFER_GET_FILE
-static bool qqsHsAck = false, qqsUpHs = false, qqsFast = false;
-static uint32_t qqsHsAckMs = 0;
+char* firmwareVersion = "QQS1.12_261222";
+// QQS1.12: 4 Mbps uploads. The status poll says "M2012 H" (this module can); a board that knows about it
+// (Marlin QQS v3.4.5+, its status line has an h= field) tells at each upload start which speed it took,
+// "QQSU4" or "QQSU2" at 115200, and this module follows. No word from the board: 1,958,400 as before.
+// (GPT R1 F1: the first QQS1.12 let each side decide from the last poll; a lost reply could split them.)
+static bool qqsBoardNew = false, qqsUpHs = false, qqsFast = false;
+static uint8_t qqsSpeedMsg = 0, qqsScanSt = 0;   // '4' / '2' once the board said it for this upload
+static void qqsScan(const char c)
+{
+	static const char m[] = "QQSU";
+	if (qqsScanSt == 4) { if (c == '4' || c == '2') qqsSpeedMsg = c; qqsScanSt = 0; return; }
+	qqsScanSt = (c == m[qqsScanSt]) ? qqsScanSt + 1 : (c == 'Q' ? 1 : 0);
+}
 // QQS1.12: change the UART speed by its clock divider only. Serial.begin() first un-initialises the port and
 // sets TX (GPIO1) to INPUT for a moment; the board, already listening at the new speed, took that dip for a
 // byte (0xFF): every upload packet arrived one byte late, "H" bad head at 4 Mbps. Serial.flush() returns when
@@ -807,6 +816,7 @@ int get_printer_reply()
 
 				
 		Serial.readBytes(&uart_rcv_package[uart_rcv_index], len);
+		for (size_t i = 0; i < len; i++) qqsScan(uart_rcv_package[uart_rcv_index + i]);   // QQS1.12
 
 		uart_rcv_index += len;	
 
@@ -1557,6 +1567,7 @@ int package_gcode(char *dataField, boolean important)
 
 int package_file_first(File *fileHandle, char *fileName)
 {
+	qqsSpeedMsg = 0; qqsScanSt = 0;   // QQS1.12: wait for this upload's word from the board
 	int fileLen;
 	char *ptr;
 	int fileNameLen;
@@ -1612,6 +1623,7 @@ int package_file_first(File *fileHandle, char *fileName)
 
 int package_file_first(char *fileName, int postLength)
 {
+	qqsSpeedMsg = 0; qqsScanSt = 0;   // QQS1.12: wait for this upload's word from the board
 	int fileLen;
 	char *ptr;
 	int fileNameLen;
@@ -1728,8 +1740,16 @@ void do_transfer()
 			// here and 72 MHz / 18 on the board: both exact (1,958,400 really runs at 2,000,000 against 1,945,946).
 			if(!qqsFast)
 			{
-				qqsUpHs = qqsHsAck && (millis() - qqsHsAckMs < 15000);
-				qqsHsAck = false;   // the next upload needs a fresh h=1 (the board re-arms on the same poll)
+				if (qqsBoardNew)   // the board's word comes right after it takes the file-start packet
+				{
+					const uint32_t t0 = millis();
+					while (!qqsSpeedMsg && millis() - t0 < 500)
+					{
+						while (Serial.available()) qqsScan((char)Serial.read());
+						delay(0);
+					}
+				}
+				qqsUpHs = qqsSpeedMsg == '4';
 				qqsUartSpeed(qqsUpHs ? 4000000 : 1958400);
 				qqsFast = true;
 			}
@@ -2795,7 +2815,7 @@ static bool qqsBoardLine(const uint8_t *msg, uint16_t len)
 	for (uint16_t i = 0; i < n; i++) line += (char)msg[i];
 	if (line.startsWith("QQS s=")) {
 		line.trim(); qqsPrinterLine = line.substring(4); qqsPrinterMs = millis();
-		qqsHsAck = line.indexOf(" h=1") >= 0; qqsHsAckMs = qqsPrinterMs;   // QQS1.12: board takes 4 Mbps uploads
+		qqsBoardNew = line.indexOf(" h=") >= 0;   // QQS1.12: the board tells the upload speed
 		return true;
 	}
 	if (line.startsWith("QQSN ")) { qqsPrinterName = line.substring(5); return true; }
