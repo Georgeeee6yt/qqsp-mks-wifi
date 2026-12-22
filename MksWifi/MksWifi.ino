@@ -1740,10 +1740,11 @@ void do_transfer()
 			// here and 72 MHz / 18 on the board: both exact (1,958,400 really runs at 2,000,000 against 1,945,946).
 			if(!qqsFast)
 			{
-				if (qqsBoardNew)   // the board's word comes right after it takes the file-start packet
-				{
-					const uint32_t t0 = millis();
-					while (!qqsSpeedMsg && millis() - t0 < 500)
+				{   // the board's word comes right after it takes the file-start packet. Waited for even when no
+					// status line has shown h= yet (GPT R2-1: that reply may be the one that got lost); an older
+					// board never sends it, which costs it 300 ms per upload
+					const uint32_t t0 = millis(), wait = qqsBoardNew ? 1000 : 300;
+					while (!qqsSpeedMsg && millis() - t0 < wait)
 					{
 						while (Serial.available()) qqsScan((char)Serial.read());
 						delay(0);
