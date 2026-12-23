@@ -4,7 +4,7 @@
 
 | 版本 | commit | 說明 |
 |---|---|---|
-| QQS1.12（測試） | [`d2729c7`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/d2729c71941b68242fbb97e7b82481583fcb41fe) | 4 Mbps 傳檔（需主板 v3.4.5 以上）；上傳時手機螢幕保持亮；上傳中斷時主板一起結束；主板確認存好才顯示成功（需主板 v3.4.6） |
+| QQS1.12（測試） | [`80ef1b0`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/80ef1b0826f5c28af1edb7e1b802b8129140742f) | 4 Mbps 傳檔（需主板 v3.4.5 以上）；上傳時手機螢幕保持亮；上傳中斷時主板一起結束；主板確認存好才顯示成功（需主板 v3.4.6） |
 | QQS1.11 | [`5e085ef`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/5e085ef44a5c60a6ed00ada091d8c70dfc7e0293) | QQS1.11: language switch also relabels scanned open networks and clears one-off messages; a bad stored language value falls back to the browser language (GPT review W01) |
 | QQS1.10 | [`cd8c4a4`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/cd8c4a4d52906137cb293d87ae363eee5210bd67) | QQS1.10: English web page (🌍 Language at the top right, remembered per browser, first visit follows the browser language) |
 | QQS1.9 | [`5eb37a1`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/5eb37a11ad633629b1d18a9429d40b0cfb18e69c) | QQS1.9: uploads work again (no M2016 before the file-start packet); 上傳 / 上傳後列印 buttons; print-after-upload waits for the list refresh |
