@@ -21,7 +21,7 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.12_261222";
+char* firmwareVersion = "QQS1.12_261223";
 // QQS1.12: 4 Mbps uploads. The status poll says "M2012 H" (this module can); a board that knows about it
 // (Marlin QQS v3.4.5+, its status line has an h= field) tells at each upload start which speed it took,
 // "QQSU4" or "QQSU2" at 115200, and this module follows. No word from the board: 1,958,400 as before.
@@ -44,6 +44,12 @@ static void qqsUartSpeed(uint32_t baud)
 	delayMicroseconds(120);
 	USD(0) = ESP8266_CLOCK / baud;
 }   // QQS-Pro build of C1.0.4_201109_beta (see QQS_CHANGES.md)
+// QQS1.12: an upload that ends early (phone asleep, page closed) must end on the board too. It kept waiting for
+// data at the fast speed for some 10 s more; an upload started in that time sent its file-start packet into the old
+// one, the board failed at once ("H") and this module poured the whole file into a board that was not listening.
+// One block with a wrong head stops the board's receive loop ("QQSX": Marlin QQS v3.4.6+ calls it 'A', aborted;
+// older ones 'H'). Then time for the board to close the file, remount the card and beep.
+static void qqsAbortUpload();
 #define QQS_HOSTNAME "QQS-Pro"   // DHCP host name (letters, digits, "-"; router lists show it)
 #define QQS_TZ_SEC (8 * 3600)    // QQS1.8: local time for the files the board writes (Taiwan, no DST)
 static uint32_t qqsClockSentMs = 0;
@@ -3160,6 +3166,23 @@ void handleGcode()
 #endif
 
 
+static void qqsAbortUpload()
+{
+	if(!qqsFast) return;   // no data block went out: the board is not in its receive loop at the fast speed
+	const uint32_t t0 = millis();
+	while(digitalRead(McuTfrReadyPin) != LOW && millis() - t0 < 1000) delay(1);
+	memset(uart_send_package, 0, sizeof(uart_send_package));
+	memcpy(uart_send_package, "QQSX", 4);
+	Serial.write(uart_send_package, sizeof(uart_send_package));
+	qqsUartSpeed(115200);   // flushes first
+	qqsFast = false;
+	uart_send_size = 0;
+	uart_send_length_important = 0;
+	digitalWrite(EspReqTransferPin, HIGH);
+	gFileFifo.reset();
+	delay(3000);
+}
+
 void handleUpload()
 {
 
@@ -3292,6 +3315,7 @@ void handleUpload()
 					if(len > 0)
 					{
 
+						if (!server.client().connected()) break;   // QQS1.12: the browser is gone, no need to wait 10 s
 						size_t len2 = server.readPostdata(server.client(), readBuf, len);
 				
 						if (len2 > 0)
@@ -3330,8 +3354,7 @@ void handleUpload()
 			
 			//Serial.print("postLength:");
 			//Serial.println(postLength );
-			if(qqsFast) qqsUartSpeed(115200);
-			qqsFast = false;
+			qqsAbortUpload();
 			
 			//Serial.println("timeout" );
 			
