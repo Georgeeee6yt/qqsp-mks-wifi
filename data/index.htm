@@ -312,7 +312,7 @@ async function listDir(cs, quiet) {
         const r = await jget('/files');
         if (r.st === 'wait') continue;
         if (r.st === 'ok' && r.d === d) {
-          if (r.code === 0 && r.got < r.total && attempt === 0) break;   // lines lost on the way: ask once more
+          if ((r.code === 6 || (r.code === 0 && r.got < r.total)) && attempt === 0) break;   // the card was re-mounted / lines lost on the way: ask once more
           res = r;
         }
         else if (r.st === 'timeout') msg($('fmsg'), T('印表機沒有回應：主板韌體要 v3.2.14 以上', 'No answer from the printer: needs board firmware v3.2.14+'), 'bad');
@@ -324,6 +324,7 @@ async function listDir(cs, quiet) {
   if (!res) return null;
   if (res.code === 3) { msg($('fmsg'), T('找不到這個資料夾', 'Folder not found'), 'bad'); return null; }
   if (res.code === 4) { msg($('fmsg'), T('讀不到 SD 卡', 'Cannot read the SD card'), 'bad'); return null; }
+  if (res.code === 6) { msg($('fmsg'), T('SD 卡剛有變動，請重新整理', 'The SD card just changed, refresh the list'), 'bad'); return null; }
   if (res.code === 5) { msg($('fmsg'), T('路徑不對', 'Bad path'), 'bad'); return null; }
   crumbs = cs;
   // directory order: folders first, then files newest first (like the printer's list)
@@ -361,7 +362,7 @@ function drawFiles() {
       const note = document.createElement('span'); note.className = 'mut';
       go.disabled = del.disabled = jobOn; if (jobOn) note.textContent = T('印表機正在列印', 'Printer is printing');
       go.onclick = () => startPrint(crumbs.concat([{name: e.name, hex: e.hex}]), e.name);
-      del.onclick = () => deleteFile(crumbs.concat([{name: e.name, hex: e.hex}]), e.name);
+      del.onclick = () => deleteFile(crumbs.concat([{name: e.name, hex: e.hex}]), e);
       no.onclick = () => cf.remove();
       const full = document.createElement('div'); full.className = 'mut'; full.style.cssText = 'width:100%;word-break:break-all';
       full.textContent = e.name;
@@ -372,7 +373,7 @@ function drawFiles() {
   }
 }
 
-const PRINT_ERR = () => ({1: T('印表機已經有工作在進行', 'Printer already has a job'), 2: T('印表機正在使用其他功能（移動中，或不在主畫面／選檔畫面），回到主畫面再試', 'Printer is busy (moving, or not on the main / file screen); go back to the main screen and retry'), 3: T('找不到這個檔案，請重新整理清單', 'File not found, refresh the list'), 4: T('讀不到 SD 卡', 'Cannot read the SD card'), 5: T('路徑太長（資料夾太深）', 'Path too long (folders too deep)'), 9: T('模組正在傳檔', 'Module is transferring a file')});
+const PRINT_ERR = () => ({1: T('印表機已經有工作在進行', 'Printer already has a job'), 2: T('印表機正在使用其他功能（移動中，或不在主畫面／選檔畫面），回到主畫面再試', 'Printer is busy (moving, or not on the main / file screen); go back to the main screen and retry'), 3: T('找不到這個檔案，請重新整理清單', 'File not found, refresh the list'), 4: T('讀不到 SD 卡', 'Cannot read the SD card'), 5: T('路徑太長（資料夾太深）', 'Path too long (folders too deep)'), 9: T('模組正忙，稍後再試', 'Module is busy, try again shortly')});
 async function startPrint(cs, name) {
   $('files').querySelectorAll('.cf button').forEach(b => b.disabled = true);
   msg($('fmsg'), T('送出中…', 'Sending…'));
@@ -393,24 +394,41 @@ async function startPrint(cs, name) {
 }
 
 // QQS1.12d: delete a file (Marlin v3.4.7+ answers M2017)
-async function deleteFile(cs, name) {
-  if (!confirm(T('刪除「', 'Delete "') + name + T('」？\n\n刪掉就救不回來。', '"?\n\nThis cannot be undone.'))) return;
-  $('files').querySelectorAll('.cf button').forEach(b => b.disabled = true);
+// The id says which file is meant: name + size as listed (FNV-1a). Another file that got the same 8.3 name since is left alone.
+function fileId(e) {
+  let h = 0x811C9DC5;
+  const s = e.size >>> 0;
+  for (const b of [...new TextEncoder().encode(e.name), s & 255, s >>> 8 & 255, s >>> 16 & 255, s >>> 24]) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return h.toString(16).toUpperCase().padStart(8, '0');
+}
+let delBusy = false;
+async function deleteFile(cs, e) {
+  if (delBusy || fbusy || uploading) return;
+  if (!confirm(T('刪除「', 'Delete "') + e.name + T('」？\n\n刪掉就救不回來。', '"?\n\nThis cannot be undone.'))) return;
+  delBusy = true;                              // no other file action until the answer is there
+  $('files').inert = $('crumb').inert = true; $('fref').disabled = true;
   msg($('fmsg'), T('刪除中…', 'Deleting…'));
+  const id = fileId(e);
   let r = {r: -1};
   try {
-    r = await jget('/del?go=1&f=' + pathHex(cs));
+    r = await jget('/del?go=1&f=' + pathHex(cs) + '&i=' + id);
     const t0 = Date.now();
-    while (r.r < 0 && Date.now() - t0 < 10000) { await sleep(300); r = await jget('/del'); }
-  } catch (e) { r = {r: -2}; }
-  if (r.r === 0) {
+    while (r.r === -1 && Date.now() - t0 < 12000) { await sleep(300); try { r = await jget('/del?i=' + id); } catch (x) {} }
+  } catch (x) { r = {r: -2}; }
+  delBusy = false; $('files').inert = $('crumb').inert = false; $('fref').disabled = false;
+  if (r.r === 0 || r.r === 3 || r.r === 7 || r.r < 0) {   // the list is out of date, or may be: read it again before anything else
+    const what = r.r === 0 ? T('已刪除：', 'Deleted: ') + e.name
+      : r.r === 3 ? T('這個檔案已經不在了', 'The file is not there any more')
+      : r.r === 7 ? T('沒有刪除：這個位置現在是另一個檔案', 'Not deleted: another file is in its place now')
+      : T('不確定有沒有刪掉（印表機沒有回應，主板韌體要 v3.4.7 以上），請看更新後的清單', 'Not known whether it was deleted (no answer; needs board firmware v3.4.7+): check the refreshed list');
     for (let t0 = Date.now(); fbusy && Date.now() - t0 < 30000; ) await sleep(300);
-    await listDir(crumbs, true);
-    msg($('fmsg'), T('已刪除：', 'Deleted: ') + name, 'ok');
+    if (await listDir(crumbs, true)) msg($('fmsg'), what, r.r === 0 ? 'ok' : 'bad');
+    else { flist = []; drawFiles(); msg($('fmsg'), what + T('。清單讀不到，請重新整理', '. The list could not be read, refresh it'), 'bad'); }
     return;
   }
-  msg($('fmsg'), r.r === -2 ? T('連不到模組', 'Cannot reach the module') : r.r < 0 ? T('印表機沒有回應：主板韌體要 v3.4.7 以上', 'No answer from the printer: needs board firmware v3.4.7+')
-    : r.r === 6 ? T('刪除失敗：SD 卡沒有接受（檔案可能是唯讀）', 'Not deleted: the SD card refused (read-only file?)') : (PRINT_ERR()[r.r] || T('印表機拒絕（', 'Printer refused (') + r.r + T('）', ')')), 'bad');
+  msg($('fmsg'), r.r === 6 ? T('刪除失敗：SD 卡沒有接受（檔案可能是唯讀）', 'Not deleted: the SD card refused (read-only file?)')
+    : r.r === 8 ? T('沒有刪除：這個檔名或資料夾名稱請在電腦上處理', 'Not deleted: this file or folder name has to be handled on a PC')
+    : (PRINT_ERR()[r.r] || T('印表機拒絕（', 'Printer refused (') + r.r + T('）', ')')), 'bad');
   cfOn();
 }
 $('fref').onclick = () => listDir(crumbs);
@@ -509,6 +527,25 @@ function wakeOff() {
   if (wakeV) { wakeV.pause(); wakeV.hidden = true; }
 }
 
+// The board counts uploads and keeps how the last one ended (status "u=<count><letter>", Marlin v3.4.7+). When the connection
+// broke (the board restarts this module when it has to stop an upload half way) the reason is read once it is back.
+const FULL = () => T('SD 卡空間不足，刪掉一些檔案再傳', 'Not enough room on the SD card, delete some files first');
+const upSeen = s => ((s && s.pr || '').match(/\bu=(\S+)/) || [])[1];
+async function whyFailed(u0) {
+  if (u0 === undefined) return;
+  for (let t0 = Date.now(); Date.now() - t0 < 40000 && !uploading; ) {
+    await sleep(2000);
+    let u;
+    try { const s = await jget('/status'); if (s.age >= 0 && s.age < 6000) u = upSeen(s); } catch (e) {}
+    if (uploading) return;
+    if (!u || u === u0) continue;
+    const c = u.slice(-1);
+    if (c === 'N') msg($('umsg'), T('SD 卡滿了，上傳沒有完成。', 'The SD card is full, upload incomplete. ') + FULL(), 'bad');
+    else if ('WMFC'.includes(c)) msg($('umsg'), T('SD 卡寫入失敗，上傳沒有完成', 'SD card error, upload incomplete'), 'bad');
+    return;
+  }
+}
+
 function upload(f, name, thenPrint) {
   if (uploading) return;
   if (st && st.printing) { msg($('umsg'), T('列印中不能上傳', 'Cannot upload while printing'), 'bad'); return; }
@@ -519,7 +556,7 @@ function upload(f, name, thenPrint) {
   $('fname').textContent = name + (thenPrint ? T('　→ 傳完自動開始列印', '  → prints when uploaded') : ''); $('pb').style.width = '0';
   msg($('umsg'), '');
   wakeOn();
-  const t0 = Date.now();
+  const t0 = Date.now(), u0 = upSeen(st);
   const x = new XMLHttpRequest();
   x.open('POST', '/upload?X-Filename=' + encodeURIComponent(name));
   x.upload.onprogress = e => {
@@ -548,11 +585,12 @@ function upload(f, name, thenPrint) {
       }
       if (!thenPrint) setTimeout(() => listDir(crumbs, true), 300);
     }
+    else if (x.status === 507) msg($('umsg'), FULL(), 'bad');
     else if (x.status === 409) msg($('umsg'), T('印表機正在忙（列印、暫停、移動或傳檔），等一下再傳', 'Printer is busy (printing, paused, moving or receiving a file), try later'), 'bad');
     else msg($('umsg'), T('上傳失敗（', 'Upload failed (') + x.status + T('）：印表機沒有接收，請看印表機畫面', '): the printer did not take it, check its screen'), 'bad');
     status();
   };
-  x.onerror = () => { uploading = false; wakeOff(); msg($('umsg'), T('連線中斷，上傳沒有完成', 'Connection lost, upload incomplete'), 'bad'); status(); };
+  x.onerror = () => { uploading = false; wakeOff(); msg($('umsg'), T('連線中斷，上傳沒有完成', 'Connection lost, upload incomplete'), 'bad'); status(); whyFailed(u0); };
   x.send(f);
 }
 

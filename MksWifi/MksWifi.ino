@@ -21,7 +21,7 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.12_261223d";
+char* firmwareVersion = "QQS1.12_261223e";
 // QQS1.12: 4 Mbps uploads. The status poll says "M2012 H" (this module can); a board that knows about it
 // (Marlin QQS v3.4.5+, its status line has an h= field) tells at each upload start which speed it took,
 // "QQSU4" or "QQSU2" at 115200, and this module follows. No word from the board: 1,958,400 as before.
@@ -29,7 +29,8 @@ char* firmwareVersion = "QQS1.12_261223d";
 static bool qqsBoardNew = false, qqsUpHs = false, qqsFast = false;
 static uint8_t qqsSpeedMsg = 0, qqsScanSt = 0;   // '4' / '2' once the board said it for this upload
 // GPT R1 F01, F02 (Marlin QQS v3.4.6+): "QQSUA" = this board will tell the result, then 'K' = saved on the card,
-// 'E' = not saved, 'B' = busy, upload not started.
+// 'E' = not saved, 'B' = busy, upload not started. 'N' (v3.4.7+) = not saved, no room on the card.
+// "M2012 H2" (QQS1.12e) = after 'A' this module waits up to 10 s for the speed or a no: the board looks at the card first.
 static bool qqsAck = false;
 static uint8_t qqsResult = 0;
 #define QQS_NAME_MAX 96          // bytes; the board's buffer (GPT R1 F03)
@@ -40,7 +41,7 @@ static void qqsScan(const char c)
 	{
 		if (c == '4' || c == '2') qqsSpeedMsg = c;
 		else if (c == 'A') qqsAck = true;
-		else if (c == 'K' || c == 'E' || c == 'B') qqsResult = c;
+		else if (c == 'K' || c == 'E' || c == 'B' || c == 'N') qqsResult = c;
 		qqsScanSt = 0;
 		return;
 	}
@@ -764,9 +765,9 @@ void query_printer_inf()
 			if(millis() - last_query_temp_time > qqsPeriod) //every 5 seconds (QQS-Pro: 2 s while a web page is open)
 			{
 				if(GET_VERSION_OK)
-					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM2012 H\n"), false);
+					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM2012 H2\n"), false);
 				else
-					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM115\nM2012 H\n"), false);
+					package_gcode(qqsClockLine() + F("M27\nM992\nM994\nM991\nM997\nM115\nM2012 H2\n"), false);
 				
 				/*transfer_state = TRANSFER_READY;
 				digitalWrite(EspReqTransferPin, LOW);*/
@@ -781,10 +782,10 @@ void query_printer_inf()
 				
 				if(GET_VERSION_OK)
 					//package_gcode("M27\nM997\n");
-					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM2012 H\n"), false);
+					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM2012 H2\n"), false);
 				else
 					//package_gcode("M27\nM997\nM115\n");
-					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM115\nM2012 H\n"), false);
+					package_gcode(qqsClockLine() + F("M991\nM27\nM997\nM115\nM2012 H2\n"), false);
 				
 				/*transfer_state = TRANSFER_READY;
 				digitalWrite(EspReqTransferPin, LOW);*/
@@ -1763,7 +1764,7 @@ void do_transfer()
 					// status line has shown h= yet (GPT R2-1: that reply may be the one that got lost); an older
 					// board never sends it, which costs it 300 ms per upload
 					const uint32_t t0 = millis(), wait = qqsBoardNew ? 1000 : 300;
-					while (!qqsSpeedMsg && !qqsResult && millis() - t0 < wait)
+					while (!qqsSpeedMsg && !qqsResult && millis() - t0 < (qqsAck ? 10000 : wait))
 					{
 						while (Serial.available()) qqsScan((char)Serial.read());
 						delay(0);
@@ -2831,6 +2832,7 @@ static int qqsPrintRes = -1;
 static uint32_t qqsPrintMs = 0;
 static int qqsDelRes = -1;          // QQS1.12d: answer to M2017 (delete a file), -1 = none yet
 static uint32_t qqsDelMs = 0;
+static String qqsDelId;             // the file it is about (GPT R5 F23): only an answer with this id counts
 static int qqsCtlRes = -1;          // QQS1.7: answer to M2015 (pause / resume / stop), -1 = none yet
 static uint32_t qqsCtlMs = 0;
 
@@ -2872,7 +2874,12 @@ static bool qqsBoardLine(const uint8_t *msg, uint16_t len)
 		return true;
 	}
 	if (line.startsWith("QQSP ")) { qqsPrintRes = line.substring(5).toInt(); return true; }
-	if (line.startsWith("QQSD ")) { qqsDelRes = line.substring(5).toInt(); return true; }
+	if (line.startsWith("QQSD ")) {   // QQSD <code> <id>
+		const int sp = line.indexOf(' ', 5);
+		String id = sp < 0 ? String() : line.substring(sp + 1); id.trim();
+		if (qqsDelRes < 0 && qqsDelId.length() && id == qqsDelId) qqsDelRes = line.substring(5).toInt();
+		return true;
+	}
 	if (line.startsWith("QQSC ")) { qqsCtlRes = line.substring(5).toInt(); return true; }
 	return false;
 }
@@ -2898,6 +2905,8 @@ void qqsHandleFiles()
 		else {
 			qqsList.on = true; qqsList.done = false; qqsList.code = 0; qqsList.got = qqsList.total = 0;
 			qqsList.t0 = millis(); qqsList.dir = d; qqsList.json = String(); qqsList.json.reserve(1024);
+			if (d.length() > 120) { qqsList.code = 5; qqsList.done = true; }   // the board's line holds 60 bytes of path
+			else
 			package_gcode(String("M2013 H") + d + "\n", true);
 			j = F("{\"st\":\"wait\"}");
 		}
@@ -2938,6 +2947,7 @@ void qqsHandlePrint()
 	if (server.hasArg("go")) {
 		String f;
 		if (!qqsHexArg("f", f) || !f.length()) { server.send(400, F("application/json"), F("{\"st\":\"bad\"}")); return; }
+		if (f.length() > 120) { server.send(200, F("application/json"), F("{\"r\":5}")); return; }
 		if (transfer_file_flag || transfer_state != TRANSFER_IDLE) { server.send(200, F("application/json"), F("{\"r\":9}")); return; }
 		qqsPrintRes = -1; qqsPrintMs = millis();
 		package_gcode(String("M2014 H") + f + "\n", true);
@@ -2948,19 +2958,27 @@ void qqsHandlePrint()
 	server.send(200, F("application/json"), j);
 }
 
-// QQS1.12d: GET /del?f=<hex 8.3 path>&go=1 asks the board to delete a G-code file (M2017, Marlin QQS v3.4.7+);
-// GET /del -> {"r":code (-1 = no answer yet),"ms":age}
+// QQS1.12d: GET /del?f=<hex 8.3 path>&i=<id>&go=1 asks the board to delete a G-code file (M2017, Marlin QQS v3.4.7+).
+// id: 8 hex digits made by the page from the file's name and size; the board deletes nothing else under that path.
+// GET /del?i=<id> -> {"r":code (-1 = no answer yet, -3 = that request is not known here),"ms":age}
+// One at a time: another one within 12 s without an answer gets {"r":9}.
+#define QQS_LINE_PATH 55   // bytes of path that fit the board's 127 character line with the id (GPT R5 F26)
 void qqsHandleDel()
 {
-	String j;
+	String j, id = server.arg("i");
+	bool ok = id.length() == 8;
+	for (unsigned k = 0; k < id.length(); k++) if (!isxdigit(id[k])) ok = false;
+	id.toUpperCase();
 	if (server.hasArg("go")) {
 		String f;
-		if (!qqsHexArg("f", f) || !f.length()) { server.send(400, F("application/json"), F("{\"st\":\"bad\"}")); return; }
-		if (transfer_file_flag || transfer_state != TRANSFER_IDLE) { server.send(200, F("application/json"), F("{\"r\":9}")); return; }
-		qqsDelRes = -1; qqsDelMs = millis();
-		package_gcode(String("M2017 H") + f + "\n", true);
+		if (!ok || !qqsHexArg("f", f) || !f.length()) { server.send(400, F("application/json"), F("{\"st\":\"bad\"}")); return; }
+		if (f.length() > 2 * QQS_LINE_PATH) { server.send(200, F("application/json"), F("{\"r\":5}")); return; }
+		if (transfer_file_flag || transfer_state != TRANSFER_IDLE || (qqsDelRes < 0 && qqsDelMs && millis() - qqsDelMs < 12000)) { server.send(200, F("application/json"), F("{\"r\":9}")); return; }
+		qqsDelRes = -1; qqsDelMs = millis(); if (!qqsDelMs) qqsDelMs = 1;
+		qqsDelId = id;
+		package_gcode(String("M2017 H") + f + " I" + id + "\n", true);
 	}
-	j = F("{\"r\":"); j += qqsDelRes;
+	j = F("{\"r\":"); j += (ok && id == qqsDelId) ? qqsDelRes : -3;
 	j += F(",\"ms\":"); j += qqsDelMs ? (long)(millis() - qqsDelMs) : -1L; j += '}';
 	server.sendHeader(F("Cache-Control"), F("no-cache"));
 	server.send(200, F("application/json"), j);
@@ -3430,6 +3448,7 @@ void handleUpload()
 			transfer_state = TRANSFER_IDLE;
 			digitalWrite(EspReqTransferPin, HIGH);
 			if(qqsResult == 'B') server.send(409, FPSTR(STR_MIME_TEXT_PLAIN), FPSTR("409 Conflict"));
+			else if(qqsResult == 'N') server.send(507, FPSTR(STR_MIME_TEXT_PLAIN), FPSTR("507 SD card full"));
 			else
 			server.send(500, FPSTR(STR_MIME_APPLICATION_JSON), FPSTR(STR_JSON_ERR_500_NO_DATA_RECEIVED));	
 		}
