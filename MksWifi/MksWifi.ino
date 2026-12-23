@@ -21,7 +21,7 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.12_261223b";
+char* firmwareVersion = "QQS1.12_261223c";
 // QQS1.12: 4 Mbps uploads. The status poll says "M2012 H" (this module can); a board that knows about it
 // (Marlin QQS v3.4.5+, its status line has an h= field) tells at each upload start which speed it took,
 // "QQSU4" or "QQSU2" at 115200, and this module follows. No word from the board: 1,958,400 as before.
@@ -3187,6 +3187,7 @@ void handleGcode()
 
 static void qqsAbortUpload()
 {
+	uart_send_size = 0;    // GPT R3: a file-start packet still waiting would go out later, with no file behind it
 	if(!qqsFast) return;   // no data block went out: the board is not in its receive loop at the fast speed
 	const uint32_t t0 = millis();
 	while(digitalRead(McuTfrReadyPin) != LOW && millis() - t0 < 1000) delay(1);
