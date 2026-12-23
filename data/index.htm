@@ -197,7 +197,7 @@ function printer(st) {
   $('cdh').className = 'cd' + (ht ? ' hot' : ''); $('cdb').className = 'cd' + (bt ? ' hot' : '');
   $('vf').textContent = (kv.f || 0) + '%';
   const job = s > 0;
-  if (job !== jobOn) { jobOn = job; $('files').querySelectorAll('.cf button.pri').forEach(b => b.disabled = jobOn); }
+  if (job !== jobOn) { jobOn = job; cfOn(); }
   $('job').hidden = !job; $('chips').hidden = !job;
   if (job) {
     const p = +kv.p || 0;
@@ -288,6 +288,8 @@ $('file').onchange = () => { if ($('file').files[0]) pick($('file').files[0]); $
 
 // ---- SD card list / start a print (Marlin QQS v3.2.14+ answers M2013 / M2014 through the module) ----
 let crumbs = [], flist = null, fbusy = false, jobOn = false;
+// a file's buttons: no print and no delete during a job
+const cfOn = () => $('files').querySelectorAll('.cf button').forEach(b => b.disabled = jobOn && !!b.className);
 const hexOf = s => Array.from(new TextEncoder().encode(s), b => b.toString(16).padStart(2, '0').toUpperCase()).join('');
 const pathHex = cs => cs.map(c => '2F' + c.hex).join('');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -354,15 +356,17 @@ function drawFiles() {
       if (open) return;
       const cf = document.createElement('div'); cf.className = 'cf';
       const go = document.createElement('button'); go.className = 'pri'; go.textContent = T('開始列印', 'Print');
+      const del = document.createElement('button'); del.className = 'stop'; del.textContent = T('刪除', 'Delete');
       const no = document.createElement('button'); no.textContent = T('取消', 'Cancel');
       const note = document.createElement('span'); note.className = 'mut';
-      go.disabled = jobOn; if (jobOn) note.textContent = T('印表機正在列印', 'Printer is printing');
+      go.disabled = del.disabled = jobOn; if (jobOn) note.textContent = T('印表機正在列印', 'Printer is printing');
       go.onclick = () => startPrint(crumbs.concat([{name: e.name, hex: e.hex}]), e.name);
+      del.onclick = () => deleteFile(crumbs.concat([{name: e.name, hex: e.hex}]), e.name);
       no.onclick = () => cf.remove();
       const full = document.createElement('div'); full.className = 'mut'; full.style.cssText = 'width:100%;word-break:break-all';
       full.textContent = e.name;
       if (li.querySelector('.n').scrollWidth > li.querySelector('.n').clientWidth) cf.append(full);   // name cut in the row
-      cf.append(go, no, note); li.appendChild(cf);
+      cf.append(go, no, del, note); li.appendChild(cf);
     };
     ul.appendChild(li);
   }
@@ -384,8 +388,30 @@ async function startPrint(cs, name) {
     status(); $('pc').scrollIntoView({behavior: 'smooth'});
   }
   else msg($('fmsg'), r.r < 0 ? T('印表機沒有回應：主板韌體要 v3.2.14 以上', 'No answer from the printer: needs board firmware v3.2.14+') : (PRINT_ERR()[r.r] || T('印表機拒絕（', 'Printer refused (') + r.r + T('）', ')')), 'bad');
-  $('files').querySelectorAll('.cf button.pri').forEach(b => b.disabled = jobOn);
+  cfOn();
   return r.r;
+}
+
+// QQS1.12d: delete a file (Marlin v3.4.7+ answers M2017)
+async function deleteFile(cs, name) {
+  if (!confirm(T('刪除「', 'Delete "') + name + T('」？\n\n刪掉就救不回來。', '"?\n\nThis cannot be undone.'))) return;
+  $('files').querySelectorAll('.cf button').forEach(b => b.disabled = true);
+  msg($('fmsg'), T('刪除中…', 'Deleting…'));
+  let r = {r: -1};
+  try {
+    r = await jget('/del?go=1&f=' + pathHex(cs));
+    const t0 = Date.now();
+    while (r.r < 0 && Date.now() - t0 < 10000) { await sleep(300); r = await jget('/del'); }
+  } catch (e) { r = {r: -2}; }
+  if (r.r === 0) {
+    for (let t0 = Date.now(); fbusy && Date.now() - t0 < 30000; ) await sleep(300);
+    await listDir(crumbs, true);
+    msg($('fmsg'), T('已刪除：', 'Deleted: ') + name, 'ok');
+    return;
+  }
+  msg($('fmsg'), r.r === -2 ? T('連不到模組', 'Cannot reach the module') : r.r < 0 ? T('印表機沒有回應：主板韌體要 v3.4.7 以上', 'No answer from the printer: needs board firmware v3.4.7+')
+    : r.r === 6 ? T('刪除失敗：SD 卡沒有接受（檔案可能是唯讀）', 'Not deleted: the SD card refused (read-only file?)') : (PRINT_ERR()[r.r] || T('印表機拒絕（', 'Printer refused (') + r.r + T('）', ')')), 'bad');
+  cfOn();
 }
 $('fref').onclick = () => listDir(crumbs);
 

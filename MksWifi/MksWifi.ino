@@ -21,7 +21,7 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.12_261223c";
+char* firmwareVersion = "QQS1.12_261223d";
 // QQS1.12: 4 Mbps uploads. The status poll says "M2012 H" (this module can); a board that knows about it
 // (Marlin QQS v3.4.5+, its status line has an h= field) tells at each upload start which speed it took,
 // "QQSU4" or "QQSU2" at 115200, and this module follows. No word from the board: 1,958,400 as before.
@@ -2829,6 +2829,8 @@ static struct {
 } qqsList;
 static int qqsPrintRes = -1;
 static uint32_t qqsPrintMs = 0;
+static int qqsDelRes = -1;          // QQS1.12d: answer to M2017 (delete a file), -1 = none yet
+static uint32_t qqsDelMs = 0;
 static int qqsCtlRes = -1;          // QQS1.7: answer to M2015 (pause / resume / stop), -1 = none yet
 static uint32_t qqsCtlMs = 0;
 
@@ -2870,6 +2872,7 @@ static bool qqsBoardLine(const uint8_t *msg, uint16_t len)
 		return true;
 	}
 	if (line.startsWith("QQSP ")) { qqsPrintRes = line.substring(5).toInt(); return true; }
+	if (line.startsWith("QQSD ")) { qqsDelRes = line.substring(5).toInt(); return true; }
 	if (line.startsWith("QQSC ")) { qqsCtlRes = line.substring(5).toInt(); return true; }
 	return false;
 }
@@ -2945,6 +2948,24 @@ void qqsHandlePrint()
 	server.send(200, F("application/json"), j);
 }
 
+// QQS1.12d: GET /del?f=<hex 8.3 path>&go=1 asks the board to delete a G-code file (M2017, Marlin QQS v3.4.7+);
+// GET /del -> {"r":code (-1 = no answer yet),"ms":age}
+void qqsHandleDel()
+{
+	String j;
+	if (server.hasArg("go")) {
+		String f;
+		if (!qqsHexArg("f", f) || !f.length()) { server.send(400, F("application/json"), F("{\"st\":\"bad\"}")); return; }
+		if (transfer_file_flag || transfer_state != TRANSFER_IDLE) { server.send(200, F("application/json"), F("{\"r\":9}")); return; }
+		qqsDelRes = -1; qqsDelMs = millis();
+		package_gcode(String("M2017 H") + f + "\n", true);
+	}
+	j = F("{\"r\":"); j += qqsDelRes;
+	j += F(",\"ms\":"); j += qqsDelMs ? (long)(millis() - qqsDelMs) : -1L; j += '}';
+	server.sendHeader(F("Cache-Control"), F("no-cache"));
+	server.send(200, F("application/json"), j);
+}
+
 // QQS1.7: GET /ctl?go=1&a=<1 pause | 2 resume | 3 stop> sends "M2015 A<a>" (Marlin QQS v3.2.22+),
 // GET /ctl gives {"r":<code, -1 = no answer yet>,"ms":<ms since the request>}. The board does what its own
 // pause / resume / stop buttons do.
@@ -2984,6 +3005,7 @@ void onWifiConfig()
 	server.on("/status", HTTP_GET, qqsHandleStatus);
 	server.on("/files", HTTP_GET, qqsHandleFiles);
 	server.on("/print", HTTP_GET, qqsHandlePrint);
+	server.on("/del", HTTP_GET, qqsHandleDel);
 	server.on("/ctl", HTTP_GET, qqsHandleCtl);
 	server.on("/update_sketch", HTTP_GET, []() {
 		server.send(200, FPSTR(STR_MIME_TEXT_HTML), wifiConfigHtml);
