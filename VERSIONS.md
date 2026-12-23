@@ -4,7 +4,7 @@
 
 | 版本 | commit | 說明 |
 |---|---|---|
-| QQS1.12（測試） | [`6cab95d`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/6cab95da0b1902b609760dcb5cd3191d0aeaf6ee) | 4 Mbps 傳檔（需主板 v3.4.5 以上）；上傳時手機螢幕保持亮；上傳中斷時主板一起結束；主板確認存好才顯示成功（需主板 v3.4.6）；網頁可以刪除 G-code 檔、SD 卡滿了會說明（需主板 v3.4.7 以上） |
+| QQS1.12（261223e） | [`6cab95d`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/6cab95da0b1902b609760dcb5cd3191d0aeaf6ee) | 4 Mbps 傳檔（需主板 v3.4.5 以上）；上傳時手機螢幕保持亮；上傳中斷時主板一起結束；主板確認存好才顯示成功（需主板 v3.4.6）；網頁可以刪除 G-code 檔、SD 卡滿了會說明（需主板 v3.4.7 以上） |
 | QQS1.11 | [`5e085ef`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/5e085ef44a5c60a6ed00ada091d8c70dfc7e0293) | QQS1.11: language switch also relabels scanned open networks and clears one-off messages; a bad stored language value falls back to the browser language (GPT review W01) |
 | QQS1.10 | [`cd8c4a4`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/cd8c4a4d52906137cb293d87ae363eee5210bd67) | QQS1.10: English web page (🌍 Language at the top right, remembered per browser, first visit follows the browser language) |
 | QQS1.9 | [`5eb37a1`](https://github.com/Georgeeee6yt/qqsp-mks-wifi/commit/5eb37a11ad633629b1d18a9429d40b0cfb18e69c) | QQS1.9: uploads work again (no M2016 before the file-start packet); 上傳 / 上傳後列印 buttons; print-after-upload waits for the list refresh |
