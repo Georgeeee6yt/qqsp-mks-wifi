@@ -486,6 +486,8 @@ function wakeOff() {
 function upload(f, name, thenPrint) {
   if (uploading) return;
   if (st && st.printing) { msg($('umsg'), T('列印中不能上傳', 'Cannot upload while printing'), 'bad'); return; }
+  const nb = unescape(encodeURIComponent(name)).length;   // bytes in UTF-8
+  if (nb > 96) { msg($('umsg'), T('檔名太長，請改短再傳（最多 96 位元組，約 30 個中文字；現在 ', 'File name too long, please shorten it (at most 96 bytes; now ') + nb + T('）', ')'), 'bad'); return; }
   uploading = true; pending = null;
   $('uask').hidden = true; $('uprog').hidden = false;
   $('fname').textContent = name + (thenPrint ? T('　→ 傳完自動開始列印', '  → prints when uploaded') : ''); $('pb').style.width = '0';
@@ -501,13 +503,14 @@ function upload(f, name, thenPrint) {
     const left = kbs > 0 ? Math.round((e.total - e.loaded) / 1024 / kbs) : 0;
     $('pinfo').textContent = (e.loaded / 1048576).toFixed(1) + ' / ' + (e.total / 1048576).toFixed(1) + T(' MB　', ' MB  ') + kbs.toFixed(0) + T(' KB/s　還要約 ', ' KB/s  about ') + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
   };
+  x.upload.onload = () => { if (uploading) msg($('umsg'), T('傳完了，等印表機存檔…', 'Sent, waiting for the printer to save it…')); };
   x.onload = () => {
     uploading = false; wakeOff();
-    let ok = x.status === 200;
-    try { ok = ok && JSON.parse(x.responseText).err === 0; } catch (e) {}
+    let ok = x.status === 200, ack = false;   // ack: the board confirmed it (Marlin v3.4.6+)
+    try { const r = JSON.parse(x.responseText); ok = ok && r.err === 0; ack = !!r.ack; } catch (e) {}
     if (ok) {
       $('pb').style.width = '100%';
-      msg($('umsg'), T('已存到 SD 卡：', 'Saved to SD: ') + name + T('（', ' (') + ((Date.now() - t0) / 1000).toFixed(0) + T(' 秒）', ' s)') + (thenPrint ? T('，正在開始列印…', ', starting the print…') : ''), 'ok');
+      msg($('umsg'), (ack ? T('已存到 SD 卡：', 'Saved to SD: ') : T('已送出（這版主板不會回報有沒有存好）：', 'Sent (this board version does not confirm it was saved): ')) + name + T('（', ' (') + ((Date.now() - t0) / 1000).toFixed(0) + T(' 秒）', ' s)') + (thenPrint ? T('，正在開始列印…', ', starting the print…') : ''), 'ok');
       if (thenPrint) {
         printUploaded(name).then(ok => { if (ok) msg($('umsg'), T('已存到 SD 卡並開始列印：', 'Saved to SD and printing: ') + name, 'ok'); });
       }
@@ -519,7 +522,7 @@ function upload(f, name, thenPrint) {
       }
       if (!thenPrint) setTimeout(() => listDir(crumbs, true), 300);
     }
-    else if (x.status === 409) msg($('umsg'), T('印表機正在列印或傳檔，等一下再傳', 'Printer is printing or receiving a file, try later'), 'bad');
+    else if (x.status === 409) msg($('umsg'), T('印表機正在忙（列印、暫停、移動或傳檔），等一下再傳', 'Printer is busy (printing, paused, moving or receiving a file), try later'), 'bad');
     else msg($('umsg'), T('上傳失敗（', 'Upload failed (') + x.status + T('）：印表機沒有接收，請看印表機畫面', '): the printer did not take it, check its screen'), 'bad');
     status();
   };

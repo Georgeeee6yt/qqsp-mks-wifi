@@ -21,17 +21,29 @@ extern "C" {
 #include "user_interface.h"     // for struct rst_info
 }
 
-char* firmwareVersion = "QQS1.12_261223";
+char* firmwareVersion = "QQS1.12_261223b";
 // QQS1.12: 4 Mbps uploads. The status poll says "M2012 H" (this module can); a board that knows about it
 // (Marlin QQS v3.4.5+, its status line has an h= field) tells at each upload start which speed it took,
 // "QQSU4" or "QQSU2" at 115200, and this module follows. No word from the board: 1,958,400 as before.
 // (GPT R1 F1: the first QQS1.12 let each side decide from the last poll; a lost reply could split them.)
 static bool qqsBoardNew = false, qqsUpHs = false, qqsFast = false;
 static uint8_t qqsSpeedMsg = 0, qqsScanSt = 0;   // '4' / '2' once the board said it for this upload
+// GPT R1 F01, F02 (Marlin QQS v3.4.6+): "QQSUA" = this board will tell the result, then 'K' = saved on the card,
+// 'E' = not saved, 'B' = busy, upload not started.
+static bool qqsAck = false;
+static uint8_t qqsResult = 0;
+#define QQS_NAME_MAX 96          // bytes; the board's buffer (GPT R1 F03)
 static void qqsScan(const char c)
 {
 	static const char m[] = "QQSU";
-	if (qqsScanSt == 4) { if (c == '4' || c == '2') qqsSpeedMsg = c; qqsScanSt = 0; return; }
+	if (qqsScanSt == 4)
+	{
+		if (c == '4' || c == '2') qqsSpeedMsg = c;
+		else if (c == 'A') qqsAck = true;
+		else if (c == 'K' || c == 'E' || c == 'B') qqsResult = c;
+		qqsScanSt = 0;
+		return;
+	}
 	qqsScanSt = (c == m[qqsScanSt]) ? qqsScanSt + 1 : (c == 'Q' ? 1 : 0);
 }
 // QQS1.12: change the UART speed by its clock divider only. Serial.begin() first un-initialises the port and
@@ -1629,6 +1641,7 @@ int package_file_first(File *fileHandle, char *fileName)
 
 int package_file_first(char *fileName, int postLength)
 {
+	qqsAck = false; qqsResult = 0;
 	qqsSpeedMsg = 0; qqsScanSt = 0;   // QQS1.12: wait for this upload's word from the board
 	int fileLen;
 	char *ptr;
@@ -1750,22 +1763,27 @@ void do_transfer()
 					// status line has shown h= yet (GPT R2-1: that reply may be the one that got lost); an older
 					// board never sends it, which costs it 300 ms per upload
 					const uint32_t t0 = millis(), wait = qqsBoardNew ? 1000 : 300;
-					while (!qqsSpeedMsg && millis() - t0 < wait)
+					while (!qqsSpeedMsg && !qqsResult && millis() - t0 < wait)
 					{
 						while (Serial.available()) qqsScan((char)Serial.read());
 						delay(0);
 					}
 				}
+				if (qqsResult) { upload_error = true; break; }   // refused: stay at 115200, send nothing
 				qqsUpHs = qqsSpeedMsg == '4';
 				qqsUartSpeed(qqsUpHs ? 4000000 : 1958400);
 				qqsFast = true;
 			}
 			
 			 
+			// QQS1.12: until everything is received, only a full block with more behind it goes out, so the block that
+			// ends the file is always marked. A short one packed just before the last bytes came in, and sent after,
+			// ended the transfer without the mark: the board waited for the rest until its timeout ("T").
+			if(!rcv_end_flag && FILE_FIFO_SIZE - 1 - gFileFifo.left() <= FILE_BLOCK_SIZE) break;
 			readBytes = gFileFifo.pop((char *)blockBuf, FILE_BLOCK_SIZE);
 			if(readBytes > 0)
 			{
-				if(rcv_end_flag && (readBytes < FILE_BLOCK_SIZE))
+				if(rcv_end_flag && gFileFifo.is_empty())
 				{
 					file_fragment |= (1 << 31);	//the last fragment
 				}
@@ -1847,7 +1865,8 @@ void do_transfer()
 			}
 			else
 			{
-				if(rcv_end_flag && (readBytes < FILE_BLOCK_SIZE))
+				// the block just sent was marked as the last one
+				if(file_fragment & (1 << 31))
 				{							
 					
 					if(qqsFast) qqsUartSpeed(115200);
@@ -3221,6 +3240,12 @@ void handleUpload()
 		upload_success = false;
 
 		String FileName = server.arg((const char *) "X-Filename");
+		if(FileName.length() - (FileName.lastIndexOf('/') + 1) > QQS_NAME_MAX)
+		{
+			transfer_file_flag = false;
+			server.send(400, FPSTR(STR_MIME_APPLICATION_JSON), F("{\"err\":\"file name too long\"}"));
+			return;
+		}
 		//package_gcode(FileName, true);
 		//transfer_state = TRANSFER_READY;
 		//digitalWrite(EspReqTransferPin, LOW);
@@ -3341,9 +3366,27 @@ void handleUpload()
 			}while (millis() - now < 10000);
 		}
 		
-		if(upload_success || rcv_end_flag )
+		// GPT R1 F01: "all received" is not "saved": up to 4 KB are still here and the board has yet to close the file
+		// and mount the card again. Send the rest, then wait for its word (a board without one: as before, no "ack").
+		bool saved = upload_success;
+		if(rcv_end_flag && !upload_error)
 		{
-			server.send(200, FPSTR(STR_MIME_APPLICATION_JSON), FPSTR(STR_JSON_ERR_0));	
+			now = millis();
+			while(transfer_file_flag && millis() - now < 20000) { do_transfer(); yield(); }
+			if(!transfer_file_flag)
+			{
+				while(qqsAck && !qqsResult && millis() - now < 20000)
+				{
+					while(Serial.available()) qqsScan((char)Serial.read());
+					delay(1);
+				}
+				saved = !qqsAck || qqsResult == 'K';
+			}
+		}
+		if(saved)
+		{
+			if(qqsAck) server.send(200, FPSTR(STR_MIME_APPLICATION_JSON), F("{\"err\":0,\"ack\":1}"));
+			else server.send(200, FPSTR(STR_MIME_APPLICATION_JSON), FPSTR(STR_JSON_ERR_0));	
 		}
 		//if((millis() - now >= 10000) || upload_error)
 		else
@@ -3362,6 +3405,9 @@ void handleUpload()
 			transfer_file_flag = false;
 			rcv_end_flag = false;
 			transfer_state = TRANSFER_IDLE;
+			digitalWrite(EspReqTransferPin, HIGH);
+			if(qqsResult == 'B') server.send(409, FPSTR(STR_MIME_TEXT_PLAIN), FPSTR("409 Conflict"));
+			else
 			server.send(500, FPSTR(STR_MIME_APPLICATION_JSON), FPSTR(STR_JSON_ERR_500_NO_DATA_RECEIVED));	
 		}
 		
